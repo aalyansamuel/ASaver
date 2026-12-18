@@ -10,8 +10,9 @@ La entrada puede ser:
   · un enlace (al compartir desde YouTube, TikTok, Instagram…), o
   · «ASAVER1.<datos>» cuando viene de la web de ASaver (con tipo y calidad).
 
-Al terminar abre el atajo «ASaver Guardar» con el nombre del archivo, que te
-muestra el menú Compartir (Guardar vídeo, Guardar en Archivos, otras apps…).
+Al terminar abre, con el nombre del archivo, uno de estos atajos según el destino elegido:
+  · «ASaver Guardar»: muestra el menú Compartir (Guardar vídeo, Guardar en Archivos, otras apps…).
+  · «ASaver Lark»: guarda el archivo para Lark Player y abre la app.
 """
 
 from __future__ import annotations
@@ -30,12 +31,16 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-VERSION = "1.1"
+VERSION = "1.3"
 CASA = os.path.join(os.path.expanduser("~"), "Documents", "ASaver")
 DESCARGAS = os.path.join(CASA, "Descargas")
+# Carpeta fija para Lark Player cuando esa app no tiene carpeta propia en Archivos.
+# ASaver nunca la vacía: Lark Player puede seguir usando estos archivos.
+PARA_LARK = os.path.join(CASA, "Para Lark")
 TEMPORAL = os.path.join(CASA, ".temporal")
 CONFIG = os.path.join(CASA, "config.json")
 ATAJO_GUARDAR = "ASaver Guardar"
+ATAJOS = {"compartir": ATAJO_GUARDAR, "lark": "ASaver Lark"}  # destino → atajo que recibe el archivo
 PAQUETES = "yt-dlp yt-dlp-ejs yt-dlp-apple-webkit-jsi mutagen certifi"
 CALIDADES = {"max", "2160", "1440", "1080", "720", "480", "360"}
 FORMATOS_AUDIO = {"mp3", "m4a", "opus", "flac", "wav", "original"}
@@ -46,6 +51,7 @@ DEFECTO = {
     "calidad": "max",
     "compatible": True,      # MP4 H.264: se ve en Fotos y en cualquier app del iPhone
     "formato_audio": "m4a",
+    "destino": "compartir",  # «compartir» o «lark»; la web lo cambia con la última opción elegida
     "dias_conservar": 3,     # días que se guarda la copia en a-Shell › ASaver › Descargas
     "base": "",              # dirección de la web (para buscar versiones nuevas de este archivo)
     "ultima_actualizacion": 0,
@@ -126,11 +132,13 @@ def _recargar_motor() -> None:
 # --------------------------------------------------------------------------- #
 
 def leer_entrada(arg: str, cfg: dict) -> dict:
-    texto = urllib.parse.unquote(arg or "").strip()
+    # Quita comillas sobrantes, también las curvas que pone el iPhone al escribir (‘ ’ “ ”)
+    texto = urllib.parse.unquote((arg or "").strip().strip("'\"‘’“”")).strip().strip("'\"‘’“”").strip()
     p = {
         "url": "", "tipo": cfg["tipo"], "calidad": str(cfg["calidad"]),
         "compatible": bool(cfg["compatible"]), "formato_audio": cfg["formato_audio"],
-        "lista": False, "prueba": False,
+        "destino": cfg.get("destino") if cfg.get("destino") in ATAJOS else "compartir",
+        "destino_web": False, "lista": False, "prueba": False,
     }
     if texto.startswith("ASAVER1."):
         crudo = texto[len("ASAVER1."):]
@@ -144,6 +152,9 @@ def leer_entrada(arg: str, cfg: dict) -> dict:
             "lista": bool(datos.get("l")),
             "prueba": bool(datos.get("prueba")),
         })
+        if datos.get("d") in ATAJOS:
+            p["destino"] = datos["d"]
+            p["destino_web"] = True
     else:
         m = re.search(r"https?://\S+", texto)
         if m:
@@ -266,9 +277,9 @@ def limpiar(cfg: dict) -> None:
     shutil.rmtree(TEMPORAL, ignore_errors=True)
 
 
-def abrir_guardar(nombre: str) -> None:
-    """Abre el atajo «ASaver Guardar» con el nombre del archivo terminado."""
-    url = ("shortcuts://run-shortcut?name=" + urllib.parse.quote(ATAJO_GUARDAR)
+def abrir_guardar(nombre: str, atajo: str = ATAJO_GUARDAR) -> None:
+    """Abre el atajo que recoge el archivo terminado («ASaver Guardar» o «ASaver Lark»)."""
+    url = ("shortcuts://run-shortcut?name=" + urllib.parse.quote(atajo)
            + "&input=text&text=" + urllib.parse.quote(nombre, safe=""))
     if os.environ.get("ASAVER_SIN_ATAJOS"):  # pruebas fuera del iPhone
         print("ATAJO:", url)
@@ -305,6 +316,7 @@ def prueba() -> str:
 def main() -> int:
     _asegurar_sitio_usuario()
     os.makedirs(DESCARGAS, exist_ok=True)
+    os.makedirs(PARA_LARK, exist_ok=True)
     cfg = cargar_config()
     print(f"ASaver para iPhone {VERSION}")
     try:
@@ -312,6 +324,10 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         print("\n✖", e)
         return 1
+    if p["destino_web"] and p["destino"] != cfg.get("destino"):
+        # Lo que elijas en la web se usa también al compartir un enlace directamente con «ASaver»
+        cfg["destino"] = p["destino"]
+        guardar_config(cfg)
 
     if p["prueba"]:
         paso("Comprobando la instalación…")
@@ -348,8 +364,12 @@ def main() -> int:
             return 1
 
     paso(f"¡Listo! {nombre}")
-    print("  Abriendo el atajo «ASaver Guardar» para guardarlo o compartirlo…")
-    abrir_guardar(nombre)
+    if p["destino"] == "lark" and not nombre.lower().endswith(".zip"):
+        print("  Abriendo el atajo «ASaver Lark» para pasarlo a Lark Player…")
+        abrir_guardar(nombre, ATAJOS["lark"])
+    else:  # las listas completas (ZIP) siempre van al menú Compartir: Lark Player no abre ZIP
+        print("  Abriendo el atajo «ASaver Guardar» para guardarlo o compartirlo…")
+        abrir_guardar(nombre)
     return 0
 
 

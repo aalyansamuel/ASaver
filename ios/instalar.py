@@ -18,6 +18,7 @@ if BASE and not BASE.endswith("/"):
     BASE += "/"
 CASA = os.path.join(os.path.expanduser("~"), "Documents", "ASaver")
 DESCARGAS = os.path.join(CASA, "Descargas")
+PARA_LARK = os.path.join(CASA, "Para Lark")  # carpeta fija para importar en Lark Player
 CONFIG = os.path.join(CASA, "config.json")
 PAQUETES = "yt-dlp yt-dlp-ejs yt-dlp-apple-webkit-jsi mutagen certifi"
 
@@ -28,6 +29,7 @@ if not BASE.startswith("https://") and not os.environ.get("ASAVER_PERMITIR_HTTP"
     raise SystemExit(1)
 
 os.makedirs(DESCARGAS, exist_ok=True)
+os.makedirs(PARA_LARK, exist_ok=True)
 
 print("\n[1/3] Instalando el motor de descarga (yt-dlp). Puede tardar 1-3 minutos…")
 if not os.environ.get("ASAVER_SIN_PIP"):
@@ -49,7 +51,7 @@ except (OSError, ValueError):
     pass
 cfg.update({"base": BASE, "ultima_actualizacion": time.time()})
 for k, v in {"tipo": "video", "calidad": "max", "compatible": True,
-             "formato_audio": "m4a", "dias_conservar": 3}.items():
+             "formato_audio": "m4a", "destino": "compartir", "dias_conservar": 3}.items():
     cfg.setdefault(k, v)
 with open(CONFIG, "w", encoding="utf-8") as f:
     json.dump(cfg, f, indent=2, ensure_ascii=False)

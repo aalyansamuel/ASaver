@@ -143,7 +143,7 @@
   .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .separador { height: 1px; background: var(--hairline); margin: 0 16px; }
 
-  .opciones { padding: 16px; display: grid; gap: 16px; }
+  .opciones { padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
   .segmentado { display: grid; grid-template-columns: 1fr 1fr; background: var(--fill); border-radius: 9px; padding: 2px; }
   .segmentado button { background: transparent; color: var(--ink); font-size: 14px; font-weight: 500; padding: 7px; border-radius: 7px; }
   .segmentado button[aria-pressed="true"] { background: var(--surface); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04); }
@@ -154,6 +154,7 @@
   select {
     font: 16px var(--font); color: var(--ink); background-color: var(--fill-soft); border: 0;
     border-radius: 10px; padding: 12px 36px 12px 12px; appearance: none; -webkit-appearance: none;
+    width: 100%; min-width: 0; text-overflow: ellipsis;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2386868b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 14px center;
   }
@@ -321,31 +322,45 @@
         <li>
           <h3>Crea el atajo «ASaver»</h3>
           <ol class="sub-pasos">
-            <li>Abre <b>Atajos</b>, pulsa <b>+</b> y ponle de nombre exactamente <b>ASaver</b>.</li>
-            <li>Añade la acción <span class="accion">Codificar URL</span> (búscala escribiendo «codificar»). En su campo elige la variable <span class="variable">Entrada del atajo</span>.</li>
+            <li>Abre <b>Atajos</b>, pulsa <b>+</b> y ponle de nombre exactamente <b>ASaver</b>. Entre paréntesis tienes los nombres en inglés por si tu iPhone está en ese idioma.</li>
+            <li>Toca <b>ⓘ</b> y activa <b>Mostrar en la hoja para compartir</b> (<i>Show in Share Sheet</i>). Es imprescindible: sin esto no aparece la variable <span class="variable">Entrada del atajo</span> (<i>Shortcut Input</i>). Además podrás enviar enlaces a ASaver desde el menú Compartir de YouTube, TikTok o Instagram.</li>
+            <li>Añade la acción <span class="accion">Codificar URL</span> (<i>URL Encode</i>; búscala escribiendo «codificar» o «encode»). Deja el modo en <b>Codificar</b> (<i>Encode</i>) y en su campo elige la variable <span class="variable">Entrada del atajo</span>.</li>
             <li>Añade la acción <span class="accion">Execute Command</span> de a-Shell mini (busca «a-Shell»). En el campo del comando pega esto:</li>
           </ol>
           <div class="codigo"><code id="cmdAtajo">python3 ~/Documents/ASaver/asaver_ios.py ''</code><button type="button" data-copiar="cmdAtajo">Copiar</button></div>
-          <ol class="sub-pasos" start="4">
-            <li>Toca <b>entre las dos comillas</b> del final e inserta la variable <span class="variable">URL codificada</span> (aparece encima del teclado).</li>
-            <li>Opcional: en <b>ⓘ</b> activa <b>Mostrar en la hoja para compartir</b>. Así podrás compartir enlaces directamente desde YouTube, TikTok o Instagram.</li>
+          <ol class="sub-pasos" start="5">
+            <li>Toca <b>entre las dos comillas</b> del final, sin borrarlas, e inserta la variable <span class="variable">URL codificada</span> (<i>URL Encoded Text</i>), que aparece encima del teclado.</li>
+            <li>Comprueba que las variables se ven como un bloque con icono. Si escribes su nombre a mano, el atajo no funciona.</li>
           </ol>
         </li>
         <li>
           <h3>Crea el atajo «ASaver Guardar»</h3>
           <ol class="sub-pasos">
             <li>Nuevo atajo con el nombre exacto <b>ASaver Guardar</b>.</li>
-            <li>Añade <span class="accion">Obtener archivo de la carpeta</span> (busca «archivo»). En <b>Carpeta</b> elige <b>En mi iPhone › a-Shell mini › ASaver › Descargas</b> (o <b>a-Shell › ASaver › Descargas</b> si instalaste a-Shell). En <b>Ruta</b> pon la variable <span class="variable">Entrada del atajo</span>.</li>
-            <li>Añade <span class="accion">Compartir</span>. Listo: este atajo recoge el archivo cuando termina la descarga.</li>
+            <li>Toca <b>ⓘ</b> y activa <b>Mostrar en la hoja para compartir</b> (<i>Show in Share Sheet</i>), igual que en el atajo anterior.</li>
+            <li>Añade <span class="accion">Obtener archivo de la carpeta</span> (<i>Get File from Folder</i>; busca «archivo» o «file»). Toca la carpeta (al principio pone <b>Atajos</b>) y elige <b>En mi iPhone › a-Shell mini › ASaver › Descargas</b> (o <b>a-Shell › ASaver › Descargas</b> si instalaste a-Shell). En <b>Ruta</b> (<i>path</i>) pon la variable <span class="variable">Entrada del atajo</span>.</li>
+            <li>Añade <span class="accion">Compartir</span> (<i>Share</i>). Listo: este atajo recoge el archivo cuando termina la descarga.</li>
           </ol>
         </li>
         <li>
           <h3>Pruébalo</h3>
-          <p>Se abrirá a-Shell mini, comprobará la instalación y luego verás el menú Compartir con <b>ASaver-prueba.txt</b>. Si te pregunta si permites abrir Atajos o acceder a la carpeta, acepta.</p>
+          <p>Se abrirá a-Shell mini, comprobará la instalación y luego verás el menú Compartir con <b>ASaver-prueba.txt</b>. Cuando te pregunte si permites abrir Atajos, acceder a la carpeta o compartir el archivo, pulsa <b>Permitir siempre</b> (<i>Always Allow</i>).</p>
           <div class="fila-botones-guia">
             <button type="button" class="primario" id="btnProbar">Probar la configuración</button>
             <button type="button" id="btnHecho">Ya funciona</button>
           </div>
+        </li>
+        <li>
+          <h3>Opcional: guardar en Lark Player</h3>
+          <p>Lark Player no aparece en el menú Compartir. Con un tercer atajo, ASaver guarda el archivo en una carpeta que Lark Player puede leer y abre la app.</p>
+          <ol class="sub-pasos">
+            <li>En <b>Atajos</b>, mantén pulsado <b>ASaver Guardar</b> y toca <b>Duplicar</b> (<i>Duplicate</i>). Abre la copia, toca su nombre arriba › <b>Cambiar nombre</b> (<i>Rename</i>) y ponle exactamente <b>ASaver Lark</b>.</li>
+            <li>Borra la acción <span class="accion">Compartir</span> (<i>Share</i>) con su <b>✕</b>.</li>
+            <li>Añade <span class="accion">Guardar archivo</span> (<i>Save File</i>); usa el <span class="variable">Archivo</span> (<i>File</i>) de la acción anterior. Toca <b>(›)</b> y desactiva <b>Preguntar dónde guardar</b> (<i>Ask Where to Save</i>).</li>
+            <li>Toca la carpeta de esa acción (al principio pone <b>Atajos</b>). Si en <b>En mi iPhone</b> hay una carpeta <b>Lark Player</b>, elígela. Si no la hay, elige <b>a-Shell mini › ASaver › Para Lark</b> (o <b>a-Shell › ASaver › Para Lark</b>).</li>
+            <li>Añade <span class="accion">Abrir app</span> (<i>Open App</i>) y elige <b>Lark Player</b>.</li>
+            <li>En <b>Guardar en</b>, más abajo, elige <b>Lark Player</b>. Si usaste la carpeta <b>Para Lark</b>, añade los archivos desde Lark Player con su opción de importar desde <b>Archivos</b> (<i>Files</i>) y elige esa carpeta.</li>
+          </ol>
         </li>
       </ol>
     </details>
@@ -398,6 +413,13 @@
           </label>
         </div>
 
+        <label class="etiqueta">Guardar en
+          <select id="destino">
+            <option value="compartir">Menú Compartir · Fotos, Archivos, apps</option>
+            <option value="lark">Lark Player</option>
+          </select>
+        </label>
+
         <label class="fila-interruptor">
           <span><strong>Lista completa</strong>
             <small>Si el enlace es una lista de reproducción, descarga todos los elementos en un ZIP.</small></span>
@@ -405,7 +427,7 @@
         </label>
 
         <button type="button" class="primario ancho" id="btnDescargar">Descargar en el iPhone</button>
-        <p class="pie-boton">Se abrirán Atajos y a-Shell mini con el progreso. Al terminar verás el menú Compartir para guardarlo en Fotos, Archivos o la app que quieras.</p>
+        <p class="pie-boton" id="pieBoton">Se abrirán Atajos y a-Shell con el progreso. Al terminar verás el menú Compartir para guardarlo en Fotos, Archivos o la app que quieras.</p>
       </div>
     </section>
 
@@ -494,17 +516,26 @@
   recordar('calidad', 'asaver_calidad', 'max');
   recordar('formatoAudio', 'asaver_faudio', 'm4a');
   recordar('compatible', 'asaver_compat', true, 'checked');
+  recordar('destino', 'asaver_destino', 'compartir');
+  if (!$('destino').value) $('destino').value = 'compartir';
+  const PIE = {
+    compartir: 'Se abrirán Atajos y a-Shell con el progreso. Al terminar verás el menú Compartir para guardarlo en Fotos, Archivos o la app que quieras.',
+    lark: 'Se abrirán Atajos y a-Shell con el progreso. Al terminar, el atajo «ASaver Lark» lo guarda para Lark Player y abre la app (paso 6 de «Configurar en el iPhone»). Las listas completas llegan en ZIP al menú Compartir.',
+  };
+  const pintarDestino = () => { $('pieBoton').textContent = PIE[$('destino').value] || PIE.compartir; };
+  $('destino').addEventListener('change', pintarDestino);
+  pintarDestino();
 
   // ---------- Descargar ----------
   function enviar(d) {
-    abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ u: d.url, t: d.tipo, c: d.calidad, m: d.compatible, f: d.formato, l: d.lista })));
+    abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ u: d.url, t: d.tipo, c: d.calidad, m: d.compatible, f: d.formato, l: d.lista, d: d.destino || 'compartir' })));
   }
   $('formUrl').addEventListener('submit', (ev) => { ev.preventDefault(); $('btnDescargar').click(); });
   $('btnDescargar').onclick = () => {
     error('');
     const m = $('url').value.trim().match(/https?:\/\/\S+/);
     if (!m) { error('Pega un enlace que empiece por http.'); $('url').focus(); return; }
-    const d = { url: m[0], tipo, calidad: $('calidad').value, compatible: $('compatible').checked, formato: $('formatoAudio').value, lista: $('lista').checked };
+    const d = { url: m[0], tipo, calidad: $('calidad').value, compatible: $('compatible').checked, formato: $('formatoAudio').value, lista: $('lista').checked, destino: $('destino').value };
     guardarHistorial(d);
     enviar(d);
   };
@@ -528,7 +559,8 @@
       const li = document.createElement('li');
       li.innerHTML = '<div class="l-texto"><div class="l-titulo"></div><div class="l-meta"></div></div>';
       li.querySelector('.l-titulo').textContent = x.url;
-      const detalle = x.tipo === 'audio' ? 'Audio ' + String(x.formato || '').toUpperCase() : 'Vídeo ' + (x.calidad === 'max' ? 'máxima calidad' : x.calidad + 'p');
+      const detalle = (x.tipo === 'audio' ? 'Audio ' + String(x.formato || '').toUpperCase() : 'Vídeo ' + (x.calidad === 'max' ? 'máxima calidad' : x.calidad + 'p'))
+        + (x.destino === 'lark' ? ' → Lark Player' : '');
       li.querySelector('.l-meta').textContent = [sitio, detalle, new Date(x.fecha).toLocaleDateString('es-ES')].join(' · ');
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'boton'; b.textContent = 'Otra vez';
