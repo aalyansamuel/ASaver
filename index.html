@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASaver</title>
+<meta name="description" content="Descarga vídeo y audio en tu iPhone desde cualquier enlace, sin ordenador.">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ASaver">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --fill: #e8e8ed;
+    --fill-soft: #f5f5f7;
+    --ink: #1d1d1f;
+    --on-ink: #ffffff;
+    --muted: #6e6e73;
+    --faint: #86868b;
+    --line: #d2d2d7;
+    --hairline: rgba(0, 0, 0, .08);
+    --accent: #0071e3;
+    --ok: #34c759;
+    --ok-text: #248a3d;
+    --err: #d70015;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 12px rgba(0, 0, 0, .04);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #000000;
+      --surface: #1c1c1e;
+      --fill: #2c2c2e;
+      --fill-soft: #2c2c2e;
+      --ink: #f5f5f7;
+      --on-ink: #000000;
+      --muted: #a1a1a6;
+      --faint: #8e8e93;
+      --line: #38383a;
+      --hairline: rgba(255, 255, 255, .1);
+      --accent: #0a84ff;
+      --ok: #30d158;
+      --ok-text: #30d158;
+      --err: #ff453a;
+      --card-shadow: 0 0 0 1px rgba(255, 255, 255, .06);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --fill-soft: #2c2c2e; --ink: #f5f5f7; --on-ink: #000000;
+    --muted: #a1a1a6; --faint: #8e8e93; --line: #38383a; --hairline: rgba(255, 255, 255, .1); --accent: #0a84ff;
+    --ok: #30d158; --ok-text: #30d158; --err: #ff453a; --card-shadow: 0 0 0 1px rgba(255, 255, 255, .06);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.47 var(--font);
+    letter-spacing: -.01em;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 40px);
+  }
+  .wrap { max-width: 580px; margin: 0 auto; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+
+  /* Cabecera */
+  header { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .marca { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; }
+  .marca-icono { width: 26px; height: 26px; border-radius: 7px; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; }
+  .marca-texto { font-family: var(--font-display); font-weight: 600; font-size: 19px; letter-spacing: -.02em; }
+  .estado {
+    display: flex; align-items: center; gap: 7px; font: 500 13px var(--font); color: var(--muted);
+    background: transparent; border: 0; padding: 7px 10px; border-radius: 999px; cursor: pointer;
+  }
+  .estado:hover { background: var(--fill); }
+  .punto { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .punto.ok { background: var(--ok); }
+  .punto.mal { background: var(--err); }
+  .punto.trabajando { background: var(--accent); }
+
+  /* Portada */
+  h1 {
+    font-family: var(--font-display); font-weight: 700; letter-spacing: -.035em;
+    font-size: clamp(34px, 8.5vw, 48px); line-height: 1.04; margin: 28px 0 12px;
+  }
+  h1 span { color: var(--faint); }
+  .sub { color: var(--muted); margin: 0 0 28px; font-size: 17px; }
+
+  /* Campo de enlace */
+  .campo-url {
+    display: flex; align-items: center; gap: 6px; background: var(--surface);
+    border-radius: 14px; padding: 6px; box-shadow: var(--card-shadow);
+    border: 1px solid transparent; transition: border-color .15s, box-shadow .15s;
+  }
+  .campo-url:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .campo-url input {
+    flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink);
+    font: 17px var(--font); padding: 11px 10px; outline: none;
+  }
+  .campo-url input::placeholder { color: var(--faint); }
+
+  button, .boton {
+    font: 600 16px var(--font); letter-spacing: -.01em; border: 0; border-radius: 10px; cursor: pointer;
+    padding: 11px 18px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    text-decoration: none; color: var(--ink); background: var(--fill);
+    transition: opacity .15s, transform .1s; -webkit-tap-highlight-color: transparent;
+  }
+  button:active, .boton:active { transform: scale(.98); }
+  button:disabled { opacity: .4; cursor: default; }
+  .primario { background: var(--ink); color: var(--on-ink); }
+  .primario:hover { opacity: .88; }
+  .fantasma { background: transparent; color: var(--muted); padding: 10px; }
+  .fantasma:hover { background: var(--fill); color: var(--ink); }
+  .ancho { width: 100%; min-height: 50px; border-radius: 12px; font-size: 17px; }
+  .desactivado { opacity: .55; pointer-events: none; }
+
+  .error {
+    color: var(--err); font-size: 15px; margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+    background: color-mix(in srgb, var(--err) 9%, transparent);
+  }
+
+  /* Tarjeta */
+  .tarjeta { background: var(--surface); border-radius: 18px; box-shadow: var(--card-shadow); margin-top: 16px; overflow: hidden; }
+  .medio { display: flex; gap: 14px; padding: 16px; align-items: center; }
+  .mini { width: 120px; aspect-ratio: 16 / 9; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--fill); }
+  .medio-texto { min-width: 0; }
+  .titulo { font-weight: 600; font-size: 16px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .separador { height: 1px; background: var(--hairline); margin: 0 16px; }
+
+  .opciones { padding: 16px; display: grid; gap: 16px; }
+  .segmentado { display: grid; grid-template-columns: 1fr 1fr; background: var(--fill); border-radius: 9px; padding: 2px; }
+  .segmentado button { background: transparent; color: var(--ink); font-size: 14px; font-weight: 500; padding: 7px; border-radius: 7px; }
+  .segmentado button[aria-pressed="true"] { background: var(--surface); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04); }
+  :root[data-theme="dark"] .segmentado button[aria-pressed="true"] { background: #636366; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .segmentado button[aria-pressed="true"] { background: #636366; } }
+
+  label.etiqueta { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+  select {
+    font: 16px var(--font); color: var(--ink); background-color: var(--fill-soft); border: 0;
+    border-radius: 10px; padding: 12px 36px 12px 12px; appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2386868b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
+  }
+
+  .fila-interruptor { display: flex; justify-content: space-between; align-items: center; gap: 16px; cursor: pointer; }
+  .fila-interruptor strong { font-weight: 500; font-size: 16px; display: block; }
+  .fila-interruptor small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; margin-top: 2px; }
+  .interruptor { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 51px; height: 31px; border-radius: 999px; background: var(--fill); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+  .interruptor::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); transition: transform .2s; }
+  .interruptor:checked { background: var(--ok); }
+  .interruptor:checked::after { transform: translateX(20px); }
+
+  .nota { font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .nota b { color: var(--ink); font-weight: 600; }
+
+  /* Progreso */
+  .progreso { padding: 16px; display: grid; gap: 10px; }
+  .fila-prog { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: var(--muted); }
+  .fila-prog .estado-txt { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .fila-prog .estado-txt.ok { color: var(--ok-text); }
+  .barra { height: 4px; background: var(--fill); border-radius: 999px; overflow: hidden; }
+  .barra > div { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .35s ease; }
+  .barra.indef > div { width: 30% !important; animation: vaiven 1.3s ease-in-out infinite; }
+  @keyframes vaiven { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .acciones { display: grid; gap: 8px; margin-top: 4px; }
+
+  /* Recientes */
+  .seccion { display: flex; justify-content: space-between; align-items: baseline; margin: 40px 4px 10px; }
+  .seccion h2 { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+  .seccion button { font-size: 15px; font-weight: 400; color: var(--accent); background: none; padding: 4px; }
+  .lista { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 14px; box-shadow: var(--card-shadow); overflow: hidden; }
+  .lista li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; position: relative; }
+  .lista li + li::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--hairline); }
+  .lista .l-texto { flex: 1; min-width: 0; }
+  .lista .l-titulo { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lista .l-meta { font-size: 13px; color: var(--muted); }
+  .lista .boton { font-size: 14px; padding: 7px 14px; border-radius: 999px; }
+  .lista .caducado { font-size: 13px; color: var(--faint); }
+  .vacio { color: var(--muted); font-size: 15px; }
+
+  /* Tarjeta «Abrir en el móvil» (solo se ve en el PC) */
+  .movil { background: var(--surface); border-radius: 18px; box-shadow: var(--card-shadow); margin-top: 16px; padding: 18px; display: flex; gap: 16px; align-items: flex-start; }
+  .movil-icono { width: 40px; height: 40px; border-radius: 10px; background: var(--fill); display: grid; place-items: center; flex-shrink: 0; color: var(--ink); }
+  .movil-texto { flex: 1; min-width: 0; }
+  .movil h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 2px; }
+  .movil .nota { margin: 0 0 12px; }
+  .dir { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--hairline); }
+  .dir-texto { flex: 1; min-width: 0; }
+  .dir-etiqueta { font-size: 12px; color: var(--muted); }
+  .dir-url { font: 600 19px ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; letter-spacing: -.01em; overflow-wrap: anywhere; user-select: all; }
+  .dir button { font-size: 14px; padding: 7px 14px; border-radius: 999px; flex-shrink: 0; }
+
+  footer { text-align: center; color: var(--faint); font-size: 12px; line-height: 1.5; margin-top: 40px; padding: 0 12px; }
+
+  dialog { border: 0; border-radius: 16px; background: var(--surface); color: var(--ink); padding: 22px; width: min(400px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0, 0, 0, .25); }
+  dialog::backdrop { background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  dialog h3 { font-family: var(--font-display); font-size: 20px; letter-spacing: -.02em; margin: 0 0 14px; }
+  .datos { list-style: none; padding: 0; margin: 0 0 14px; font-size: 15px; }
+  .datos li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--hairline); }
+  .datos li span:last-child { color: var(--muted); text-align: right; }
+  .datos .bien { color: var(--ok-text) !important; }
+  .datos .falta { color: var(--err) !important; }
+  dialog input { width: 100%; font: 17px var(--font); padding: 12px; border-radius: 10px; border: 0; background: var(--fill-soft); color: var(--ink); margin: 6px 0 16px; }
+  .fila-botones { display: flex; gap: 8px; justify-content: flex-end; }
+
+  .oculto { display: none !important; }
+  .giro { width: 17px; height: 17px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: giro .7s linear infinite; }
+  @keyframes giro { to { transform: rotate(360deg); } }
+
+  @media (max-width: 460px) {
+    .medio { flex-direction: column; align-items: stretch; }
+    .mini { width: 100%; border-radius: 12px; }
+    .campo-url button.primario { padding: 11px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition: none !important; } }
+
+  /* --- Específico de la versión iPhone --- */
+  .aviso { background: var(--surface); border-radius: 14px; box-shadow: var(--card-shadow); padding: 14px 16px; margin: 0 0 20px; font-size: 15px; color: var(--muted); }
+  .aviso b { color: var(--ink); }
+  .tarjeta-opciones { margin-top: 16px; }
+  .pie-boton { font-size: 13px; color: var(--muted); text-align: center; margin: 2px 0 0; line-height: 1.45; }
+
+  .guia { background: var(--surface); border-radius: 18px; box-shadow: var(--card-shadow); margin-top: 16px; overflow: hidden; }
+  .guia > summary { list-style: none; cursor: pointer; padding: 16px; display: flex; align-items: center; gap: 12px; }
+  .guia > summary::-webkit-details-marker { display: none; }
+  .guia-icono { width: 36px; height: 36px; border-radius: 10px; background: var(--fill); display: grid; place-items: center; flex-shrink: 0; }
+  .guia-titulo { flex: 1; min-width: 0; }
+  .guia-titulo strong { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .guia-titulo small { display: block; font-size: 13px; color: var(--muted); }
+  .chevron { transition: transform .2s; color: var(--faint); }
+  .guia[open] .chevron { transform: rotate(90deg); }
+
+  .pasos { list-style: none; margin: 0; padding: 0 16px 16px; counter-reset: paso; }
+  .pasos > li { counter-increment: paso; position: relative; padding: 16px 0 16px 40px; border-top: 1px solid var(--hairline); }
+  .pasos > li::before {
+    content: counter(paso); position: absolute; left: 0; top: 15px; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--ink); color: var(--on-ink); font: 600 14px/26px var(--font); text-align: center;
+  }
+  .pasos h3 { font-size: 16px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.01em; }
+  .pasos p { margin: 0 0 10px; font-size: 15px; color: var(--muted); line-height: 1.45; }
+  .pasos p b, .sub-pasos b { color: var(--ink); font-weight: 600; }
+  .sub-pasos { margin: 6px 0 10px; padding-left: 18px; font-size: 15px; color: var(--muted); line-height: 1.5; }
+  .sub-pasos li { margin: 6px 0; }
+  .accion {
+    display: inline-block; font-size: 13.5px; font-weight: 600; color: var(--ink); background: var(--fill);
+    padding: 1px 8px; border-radius: 6px; white-space: nowrap;
+  }
+  .variable {
+    display: inline-block; font-size: 13.5px; font-weight: 600; color: #fff; background: var(--accent);
+    padding: 1px 8px; border-radius: 6px; white-space: nowrap;
+  }
+  .codigo {
+    display: flex; align-items: flex-start; gap: 8px; background: var(--fill-soft); border-radius: 10px; padding: 10px 10px 10px 12px; margin: 8px 0 4px;
+  }
+  .codigo code {
+    flex: 1; min-width: 0; font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ink);
+    overflow-wrap: anywhere; user-select: all; -webkit-user-select: all;
+  }
+  .codigo button { font-size: 13px; padding: 6px 12px; border-radius: 999px; flex-shrink: 0; background: var(--surface); }
+  .fila-botones-guia { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .fila-botones-guia .boton, .fila-botones-guia button { font-size: 15px; padding: 9px 16px; border-radius: 999px; }
+  .hecho { color: var(--ok-text); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="marca" href="./" aria-label="ASaver, inicio">
+      <span class="marca-icono" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v12"/><path d="m6.5 10.5 5.5 5.5 5.5-5.5"/><path d="M5 20.5h14"/></svg>
+      </span>
+      <span class="marca-texto">ASaver</span>
+    </a>
+    <button class="estado" id="btnConfig" type="button" aria-label="Configuración">
+      <span class="punto" id="punto"></span><span id="txtEstado">Configurar</span>
+    </button>
+  </header>
+
+  <main>
+    <h1>Descarga vídeo y audio.<br><span>En tu iPhone, sin ordenador.</span></h1>
+    <p class="sub">YouTube, TikTok, Instagram, X, SoundCloud y más de mil sitios, en la mejor calidad disponible.</p>
+
+    <p class="aviso oculto" id="avisoNoIOS">Esta versión de ASaver descarga <b>en el propio iPhone</b>. Abre esta página desde Safari en tu iPhone. En el ordenador puedes usar ASaver del PC.</p>
+
+    <!-- Guía de configuración (una sola vez) -->
+    <details class="guia" id="guia">
+      <summary>
+        <span class="guia-icono" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>
+        </span>
+        <span class="guia-titulo"><strong>Configurar en el iPhone</strong><small id="guiaSub">Una sola vez · unos 10 minutos</small></span>
+        <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </summary>
+      <ol class="pasos">
+        <li>
+          <h3>Instala a-Shell mini</h3>
+          <p>Es una app gratuita que ejecuta el motor de descarga (yt-dlp y ffmpeg) dentro del iPhone.</p>
+          <div class="fila-botones-guia"><a class="boton primario" href="https://apps.apple.com/app/id1543537943" target="_blank" rel="noopener">Abrir en el App Store</a></div>
+        </li>
+        <li>
+          <h3>Instala el motor</h3>
+          <p>Copia este comando, abre <b>a-Shell mini</b>, pégalo y pulsa <b>Intro</b>. Tarda 1-3 minutos. Al final verás <b>«ASaver instalado»</b>.</p>
+          <div class="codigo"><code id="cmdInstalar"></code><button type="button" data-copiar="cmdInstalar">Copiar</button></div>
+        </li>
+        <li>
+          <h3>Crea el atajo «ASaver»</h3>
+          <ol class="sub-pasos">
+            <li>Abre <b>Atajos</b>, pulsa <b>+</b> y ponle de nombre exactamente <b>ASaver</b>.</li>
+            <li>Añade la acción <span class="accion">Codificar URL</span> (búscala escribiendo «codificar»). En su campo elige la variable <span class="variable">Entrada del atajo</span>.</li>
+            <li>Añade la acción <span class="accion">Execute Command</span> de a-Shell mini (busca «a-Shell»). En el campo del comando pega esto:</li>
+          </ol>
+          <div class="codigo"><code id="cmdAtajo">python3 ~/Documents/ASaver/asaver_ios.py ''</code><button type="button" data-copiar="cmdAtajo">Copiar</button></div>
+          <ol class="sub-pasos" start="4">
+            <li>Toca <b>entre las dos comillas</b> del final e inserta la variable <span class="variable">URL codificada</span> (aparece encima del teclado).</li>
+            <li>Opcional: en <b>ⓘ</b> activa <b>Mostrar en la hoja para compartir</b>. Así podrás compartir enlaces directamente desde YouTube, TikTok o Instagram.</li>
+          </ol>
+        </li>
+        <li>
+          <h3>Crea el atajo «ASaver Guardar»</h3>
+          <ol class="sub-pasos">
+            <li>Nuevo atajo con el nombre exacto <b>ASaver Guardar</b>.</li>
+            <li>Añade <span class="accion">Obtener archivo de la carpeta</span> (busca «archivo»). En <b>Carpeta</b> elige <b>En mi iPhone › a-Shell mini › ASaver › Descargas</b>. En <b>Ruta</b> pon la variable <span class="variable">Entrada del atajo</span>.</li>
+            <li>Añade <span class="accion">Compartir</span>. Listo: este atajo recoge el archivo cuando termina la descarga.</li>
+          </ol>
+        </li>
+        <li>
+          <h3>Pruébalo</h3>
+          <p>Se abrirá a-Shell mini, comprobará la instalación y luego verás el menú Compartir con <b>ASaver-prueba.txt</b>. Si te pregunta si permites abrir Atajos o acceder a la carpeta, acepta.</p>
+          <div class="fila-botones-guia">
+            <button type="button" class="primario" id="btnProbar">Probar la configuración</button>
+            <button type="button" id="btnHecho">Ya funciona</button>
+          </div>
+        </li>
+      </ol>
+    </details>
+
+    <!-- Descarga -->
+    <form class="campo-url" id="formUrl" autocomplete="off" style="margin-top:16px">
+      <input id="url" type="url" inputmode="url" placeholder="Pega un enlace" aria-label="Enlace" required>
+      <button type="button" class="fantasma oculto" id="btnPegar" title="Pegar" aria-label="Pegar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
+      </button>
+    </form>
+    <div id="error" class="error oculto" role="alert"></div>
+
+    <section class="tarjeta tarjeta-opciones">
+      <div class="opciones">
+        <div class="segmentado" role="group" aria-label="Tipo de descarga">
+          <button type="button" id="tabVideo" aria-pressed="true">Vídeo</button>
+          <button type="button" id="tabAudio" aria-pressed="false">Solo audio</button>
+        </div>
+
+        <div id="opVideo" class="opciones" style="padding:0">
+          <label class="etiqueta">Calidad
+            <select id="calidad">
+              <option value="max">Máxima disponible</option>
+              <option value="2160">4K</option>
+              <option value="1440">1440p</option>
+              <option value="1080">1080p</option>
+              <option value="720">720p</option>
+              <option value="480">480p</option>
+              <option value="360">360p</option>
+            </select>
+          </label>
+          <label class="fila-interruptor">
+            <span><strong>Modo compatible</strong>
+              <small>MP4 H.264: se ve en Fotos y en cualquier app. En YouTube suele quedarse en 1080p.</small></span>
+            <input type="checkbox" class="interruptor" id="compatible" role="switch">
+          </label>
+        </div>
+
+        <div id="opAudio" class="opciones oculto" style="padding:0">
+          <label class="etiqueta">Formato
+            <select id="formatoAudio">
+              <option value="m4a">M4A · ideal para iPhone, con carátula</option>
+              <option value="mp3">MP3 · máxima calidad, con carátula</option>
+              <option value="original">Original · sin recodificar</option>
+              <option value="flac">FLAC · sin pérdida</option>
+              <option value="opus">OPUS · muy ligero</option>
+              <option value="wav">WAV · sin comprimir</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="fila-interruptor">
+          <span><strong>Lista completa</strong>
+            <small>Si el enlace es una lista de reproducción, descarga todos los elementos en un ZIP.</small></span>
+          <input type="checkbox" class="interruptor" id="lista" role="switch">
+        </label>
+
+        <button type="button" class="primario ancho" id="btnDescargar">Descargar en el iPhone</button>
+        <p class="pie-boton">Se abrirán Atajos y a-Shell mini con el progreso. Al terminar verás el menú Compartir para guardarlo en Fotos, Archivos o la app que quieras.</p>
+      </div>
+    </section>
+
+    <div class="seccion"><h2>Recientes</h2><button type="button" id="btnBorrarHist">Borrar</button></div>
+    <ul class="lista" id="historial"></ul>
+  </main>
+
+  <footer>Usa ASaver con contenido propio o que tengas derecho a descargar.<br>El contenido con DRM (Netflix, Spotify…) no es compatible. Motor: yt-dlp y a-Shell (código abierto).</footer>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+  const esIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const BASE = new URL('./', location.href).href;
+  const mostrar = (el, si = true) => el.classList.toggle('oculto', !si);
+  const error = (msg) => { $('error').textContent = msg || ''; mostrar($('error'), !!msg); };
+
+  // ---------- Atajos ----------
+  const b64url = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function abrirAtajo(nombre, texto) {
+    const url = 'shortcuts://run-shortcut?name=' + encodeURIComponent(nombre) + '&input=text&text=' + encodeURIComponent(texto);
+    if (window.__asaverPrueba) { window.__ultimoAtajo = url; return; }
+    location.href = url;
+  }
+
+  // ---------- Configuración ----------
+  $('cmdInstalar').textContent = `python3 -c "B='${BASE}';import urllib.request as u;exec(u.urlopen(B+'ios/instalar.py').read())"`;
+
+  function pintarEstado() {
+    const listo = LS.get('asaver_ios_listo', false);
+    $('punto').className = 'punto ' + (listo ? 'ok' : '');
+    $('txtEstado').textContent = listo ? 'Listo' : 'Configurar';
+    $('guiaSub').innerHTML = listo ? '<span class="hecho">Configurado</span> · toca para ver los pasos' : 'Una sola vez · unos 10 minutos';
+    if (!listo) $('guia').open = true;
+  }
+  $('btnConfig').onclick = () => { $('guia').open = true; $('guia').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  $('btnProbar').onclick = () => abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ prueba: true })));
+  $('btnHecho').onclick = () => { LS.set('asaver_ios_listo', true); $('guia').open = false; pintarEstado(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+  document.querySelectorAll('[data-copiar]').forEach((b) => {
+    b.onclick = async () => {
+      const texto = $(b.dataset.copiar).textContent;
+      try { await navigator.clipboard.writeText(texto); b.textContent = 'Copiado'; }
+      catch {
+        const r = document.createRange(); r.selectNodeContents($(b.dataset.copiar));
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        b.textContent = 'Seleccionado';
+      }
+      setTimeout(() => { b.textContent = 'Copiar'; }, 1800);
+    };
+  });
+
+  // ---------- Pegar ----------
+  if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
+    mostrar($('btnPegar'));
+    $('btnPegar').onclick = async () => {
+      try {
+        const t = await navigator.clipboard.readText();
+        const m = t.match(/https?:\/\/\S+/);
+        $('url').value = m ? m[0] : t.trim();
+      } catch { $('url').focus(); }
+    };
+  }
+
+  // ---------- Opciones ----------
+  let tipo = LS.get('asaver_tipo', 'video');
+  function elegirTipo(t) {
+    tipo = t; LS.set('asaver_tipo', t);
+    $('tabVideo').setAttribute('aria-pressed', t === 'video');
+    $('tabAudio').setAttribute('aria-pressed', t === 'audio');
+    mostrar($('opVideo'), t === 'video');
+    mostrar($('opAudio'), t === 'audio');
+  }
+  $('tabVideo').onclick = () => elegirTipo('video');
+  $('tabAudio').onclick = () => elegirTipo('audio');
+  elegirTipo(tipo);
+  const recordar = (id, clave, def, prop = 'value') => {
+    $(id)[prop] = LS.get(clave, def);
+    $(id).onchange = () => LS.set(clave, $(id)[prop]);
+  };
+  recordar('calidad', 'asaver_calidad', 'max');
+  recordar('formatoAudio', 'asaver_faudio', 'm4a');
+  recordar('compatible', 'asaver_compat', true, 'checked');
+
+  // ---------- Descargar ----------
+  function enviar(d) {
+    abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ u: d.url, t: d.tipo, c: d.calidad, m: d.compatible, f: d.formato, l: d.lista })));
+  }
+  $('formUrl').addEventListener('submit', (ev) => { ev.preventDefault(); $('btnDescargar').click(); });
+  $('btnDescargar').onclick = () => {
+    error('');
+    const m = $('url').value.trim().match(/https?:\/\/\S+/);
+    if (!m) { error('Pega un enlace que empiece por http.'); $('url').focus(); return; }
+    const d = { url: m[0], tipo, calidad: $('calidad').value, compatible: $('compatible').checked, formato: $('formatoAudio').value, lista: $('lista').checked };
+    guardarHistorial(d);
+    enviar(d);
+  };
+
+  // ---------- Recientes ----------
+  function guardarHistorial(d) {
+    const h = LS.get('asaver_ios_hist', []).filter((x) => !(x.url === d.url && x.tipo === d.tipo));
+    h.unshift({ ...d, fecha: Date.now() });
+    LS.set('asaver_ios_hist', h.slice(0, 12));
+    pintarHistorial();
+  }
+  function pintarHistorial() {
+    const h = LS.get('asaver_ios_hist', []);
+    const ul = $('historial');
+    ul.innerHTML = '';
+    mostrar($('btnBorrarHist'), h.length > 0);
+    if (!h.length) { ul.innerHTML = '<li class="vacio">Aquí aparecerán los enlaces que descargues.</li>'; return; }
+    for (const x of h) {
+      let sitio = x.url;
+      try { sitio = new URL(x.url).hostname.replace(/^www\./, ''); } catch {}
+      const li = document.createElement('li');
+      li.innerHTML = '<div class="l-texto"><div class="l-titulo"></div><div class="l-meta"></div></div>';
+      li.querySelector('.l-titulo').textContent = x.url;
+      const detalle = x.tipo === 'audio' ? 'Audio ' + String(x.formato || '').toUpperCase() : 'Vídeo ' + (x.calidad === 'max' ? 'máxima calidad' : x.calidad + 'p');
+      li.querySelector('.l-meta').textContent = [sitio, detalle, new Date(x.fecha).toLocaleDateString('es-ES')].join(' · ');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'boton'; b.textContent = 'Otra vez';
+      b.onclick = () => enviar(x);
+      li.appendChild(b);
+      ul.appendChild(li);
+    }
+  }
+  $('btnBorrarHist').onclick = () => { LS.set('asaver_ios_hist', []); pintarHistorial(); };
+
+  // Enlace recibido en la dirección (?url=...)
+  const q = new URLSearchParams(location.search);
+  const recibido = (q.get('url') || q.get('text') || '').match(/https?:\/\/\S+/);
+  if (recibido) { $('url').value = recibido[0]; history.replaceState(null, '', location.pathname); }
+
+  mostrar($('avisoNoIOS'), !esIOS);
+  pintarEstado();
+  pintarHistorial();
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
