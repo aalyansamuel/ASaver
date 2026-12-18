@@ -12,7 +12,7 @@ La entrada puede ser:
 
 Al terminar abre, con el nombre del archivo, uno de estos atajos según el destino elegido:
   · «ASaver Guardar»: muestra el menú Compartir (Guardar vídeo, Guardar en Archivos, otras apps…).
-  · «ASaver Lark»: guarda el archivo para Lark Player y abre la app.
+  · «ASaver Lark»: abre el archivo directamente en Lark Player («Abrir en…»).
 """
 
 from __future__ import annotations
@@ -31,12 +31,9 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-VERSION = "1.3"
+VERSION = "1.4"
 CASA = os.path.join(os.path.expanduser("~"), "Documents", "ASaver")
 DESCARGAS = os.path.join(CASA, "Descargas")
-# Carpeta fija para Lark Player cuando esa app no tiene carpeta propia en Archivos.
-# ASaver nunca la vacía: Lark Player puede seguir usando estos archivos.
-PARA_LARK = os.path.join(CASA, "Para Lark")
 TEMPORAL = os.path.join(CASA, ".temporal")
 CONFIG = os.path.join(CASA, "config.json")
 ATAJO_GUARDAR = "ASaver Guardar"
@@ -316,7 +313,6 @@ def prueba() -> str:
 def main() -> int:
     _asegurar_sitio_usuario()
     os.makedirs(DESCARGAS, exist_ok=True)
-    os.makedirs(PARA_LARK, exist_ok=True)
     cfg = cargar_config()
     print(f"ASaver para iPhone {VERSION}")
     try:
@@ -365,7 +361,7 @@ def main() -> int:
 
     paso(f"¡Listo! {nombre}")
     if p["destino"] == "lark" and not nombre.lower().endswith(".zip"):
-        print("  Abriendo el atajo «ASaver Lark» para pasarlo a Lark Player…")
+        print("  Abriendo el atajo «ASaver Lark» para abrirlo en Lark Player…")
         abrir_guardar(nombre, ATAJOS["lark"])
     else:  # las listas completas (ZIP) siempre van al menú Compartir: Lark Player no abre ZIP
         print("  Abriendo el atajo «ASaver Guardar» para guardarlo o compartirlo…")

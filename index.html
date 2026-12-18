@@ -351,15 +351,13 @@
           </div>
         </li>
         <li>
-          <h3>Opcional: guardar en Lark Player</h3>
-          <p>Lark Player no aparece en el menú Compartir. Con un tercer atajo, ASaver guarda el archivo en una carpeta que Lark Player puede leer y abre la app.</p>
+          <h3>Opcional: abrir en Lark Player</h3>
+          <p>Lark Player no aparece en el menú Compartir, pero sí recibe archivos con «Abrir en». Con un tercer atajo, cada descarga se abre directamente en Lark Player.</p>
           <ol class="sub-pasos">
             <li>En <b>Atajos</b>, mantén pulsado <b>ASaver Guardar</b> y toca <b>Duplicar</b> (<i>Duplicate</i>). Abre la copia, toca su nombre arriba › <b>Cambiar nombre</b> (<i>Rename</i>) y ponle exactamente <b>ASaver Lark</b>.</li>
             <li>Borra la acción <span class="accion">Compartir</span> (<i>Share</i>) con su <b>✕</b>.</li>
-            <li>Añade <span class="accion">Guardar archivo</span> (<i>Save File</i>); usa el <span class="variable">Archivo</span> (<i>File</i>) de la acción anterior. Toca <b>(›)</b> y desactiva <b>Preguntar dónde guardar</b> (<i>Ask Where to Save</i>).</li>
-            <li>Toca la carpeta de esa acción (al principio pone <b>Atajos</b>). Si en <b>En mi iPhone</b> hay una carpeta <b>Lark Player</b>, elígela. Si no la hay, elige <b>a-Shell mini › ASaver › Para Lark</b> (o <b>a-Shell › ASaver › Para Lark</b>).</li>
-            <li>Añade <span class="accion">Abrir app</span> (<i>Open App</i>) y elige <b>Lark Player</b>.</li>
-            <li>En <b>Guardar en</b>, más abajo, elige <b>Lark Player</b>. Si usaste la carpeta <b>Para Lark</b>, añade los archivos desde Lark Player con su opción de importar desde <b>Archivos</b> (<i>Files</i>) y elige esa carpeta.</li>
+            <li>Añade <span class="accion">Abrir archivo</span> (<i>Open File</i>); usa el <span class="variable">Archivo</span> (<i>File</i>) de la acción anterior. Toca <b>App por omisión</b> (<i>Default App</i>) y elige <b>Lark Player</b>.</li>
+            <li>En <b>Guardar en</b>, más abajo, elige <b>Lark Player</b>. La primera vez, cuando pregunte si permites abrir el archivo en Lark Player, pulsa <b>Permitir siempre</b> (<i>Always Allow</i>).</li>
           </ol>
         </li>
       </ol>
@@ -520,7 +518,7 @@
   if (!$('destino').value) $('destino').value = 'compartir';
   const PIE = {
     compartir: 'Se abrirán Atajos y a-Shell con el progreso. Al terminar verás el menú Compartir para guardarlo en Fotos, Archivos o la app que quieras.',
-    lark: 'Se abrirán Atajos y a-Shell con el progreso. Al terminar, el atajo «ASaver Lark» lo guarda para Lark Player y abre la app (paso 6 de «Configurar en el iPhone»). Las listas completas llegan en ZIP al menú Compartir.',
+    lark: 'Se abrirán Atajos y a-Shell con el progreso. Al terminar, el atajo «ASaver Lark» lo abre directamente en Lark Player (paso 6 de «Configurar en el iPhone»). Las listas completas llegan en ZIP al menú Compartir.',
   };
   const pintarDestino = () => { $('pieBoton').textContent = PIE[$('destino').value] || PIE.compartir; };
   $('destino').addEventListener('change', pintarDestino);
