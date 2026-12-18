@@ -8,6 +8,7 @@ La web de ASaver te da el comando exacto, algo así:
 import importlib
 import json
 import os
+import site
 import sys
 import time
 import urllib.request
@@ -54,6 +55,13 @@ with open(CONFIG, "w", encoding="utf-8") as f:
     json.dump(cfg, f, indent=2, ensure_ascii=False)
 
 print("\n[3/3] Comprobando…")
+# pip instala en la carpeta de usuario; si no existía al arrancar Python, hay que añadirla
+try:
+    _ruta = site.getusersitepackages()
+    if os.path.isdir(_ruta) and _ruta not in sys.path:
+        site.addsitedir(_ruta)
+except Exception:  # noqa: BLE001
+    pass
 importlib.invalidate_caches()
 ok = True
 try:
@@ -72,5 +80,5 @@ except Exception:  # noqa: BLE001
         json.dump(cfg, f, indent=2, ensure_ascii=False)
 
 if ok:
-    print("\n✅ ASaver instalado en a-Shell mini › ASaver.")
+    print("\n✅ ASaver instalado (carpeta ASaver de a-Shell).")
     print("   Vuelve a la web de ASaver y sigue con el paso 3: crear los dos atajos.")

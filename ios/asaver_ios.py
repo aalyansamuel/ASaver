@@ -1,7 +1,7 @@
 """
 ASaver para iPhone · motor de descarga.
 
-Se ejecuta dentro de la app a-Shell mini (gratuita) en el propio iPhone; no hace
+Se ejecuta dentro de la app a-Shell o a-Shell mini (gratuitas) en el propio iPhone; no hace
 falta ningún ordenador. Lo lanza el atajo «ASaver» con:
 
     python3 ~/Documents/ASaver/asaver_ios.py '<entrada codificada>'
@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import site
 import sys
 import time
 import traceback
@@ -29,7 +30,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-VERSION = "1.0"
+VERSION = "1.1"
 CASA = os.path.join(os.path.expanduser("~"), "Documents", "ASaver")
 DESCARGAS = os.path.join(CASA, "Descargas")
 TEMPORAL = os.path.join(CASA, ".temporal")
@@ -45,7 +46,7 @@ DEFECTO = {
     "calidad": "max",
     "compatible": True,      # MP4 H.264: se ve en Fotos y en cualquier app del iPhone
     "formato_audio": "m4a",
-    "dias_conservar": 3,     # días que se guarda la copia en a-Shell mini › ASaver › Descargas
+    "dias_conservar": 3,     # días que se guarda la copia en a-Shell › ASaver › Descargas
     "base": "",              # dirección de la web (para buscar versiones nuevas de este archivo)
     "ultima_actualizacion": 0,
 }
@@ -103,8 +104,19 @@ def actualizar(cfg: dict, forzar: bool = False) -> bool:
     return True
 
 
+def _asegurar_sitio_usuario() -> None:
+    """pip instala en la carpeta de usuario; si no existía al arrancar Python, la añade."""
+    try:
+        ruta = site.getusersitepackages()
+        if os.path.isdir(ruta) and ruta not in sys.path:
+            site.addsitedir(ruta)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _recargar_motor() -> None:
     """Olvida el yt-dlp ya cargado para usar el recién instalado."""
+    _asegurar_sitio_usuario()
     for nombre in list(sys.modules):
         if nombre.startswith(("yt_dlp", "yt_dlp_plugins", "yt_dlp_ejs")):
             del sys.modules[nombre]
@@ -198,7 +210,7 @@ def mensaje_error(e: BaseException) -> str:
                                "getaddrinfo", "connection", "network")):
         return "No hay conexión con la web. Comprueba que el iPhone tiene internet y vuelve a intentarlo."
     if "ffmpeg" in bajo:
-        return "Falta ffmpeg. Asegúrate de usar a-Shell mini o a-Shell, que lo incluyen."
+        return "Falta ffmpeg. Asegúrate de usar a-Shell o a-Shell mini, que lo incluyen."
     return txt[:400] or "Error desconocido"
 
 
@@ -291,6 +303,7 @@ def prueba() -> str:
 
 
 def main() -> int:
+    _asegurar_sitio_usuario()
     os.makedirs(DESCARGAS, exist_ok=True)
     cfg = cargar_config()
     print(f"ASaver para iPhone {VERSION}")
