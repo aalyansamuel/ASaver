@@ -1,5 +1,5 @@
-// ASaver (iPhone): permite añadir la web a la pantalla de inicio y abrirla sin conexión.
-const CACHE = 'asaver-ios-v1';
+// ASaver (iPhone): la web se abre al instante desde la caché y se actualiza en segundo plano.
+const CACHE = 'asaver-ios-v2';
 const BASICOS = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,9 +19,14 @@ self.addEventListener('fetch', (e) => {
   // Solo la propia web; nunca los scripts de ios/ (deben llegar siempre actualizados).
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/ios/')) return;
   const clave = e.request.mode === 'navigate' ? './' : e.request;
-  e.respondWith(
-    fetch(e.request)
-      .then((r) => { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(clave, copia)); return r; })
-      .catch(() => caches.match(clave))
-  );
+  // «Stale-while-revalidate»: responde con la copia guardada y la renueva por detrás.
+  // Los cambios publicados se ven en la siguiente apertura; sin conexión sigue funcionando.
+  e.respondWith(caches.open(CACHE).then(async (c) => {
+    const guardada = await c.match(clave);
+    const red = fetch(e.request)
+      .then((r) => { if (r.ok) c.put(clave, r.clone()); return r; })
+      .catch(() => guardada);
+    if (guardada) { e.waitUntil(red.then(() => {}, () => {})); return guardada; }
+    return red;
+  }));
 });

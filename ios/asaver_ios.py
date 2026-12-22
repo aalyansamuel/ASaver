@@ -31,7 +31,8 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-VERSION = "1.4"
+VERSION = "1.6"
+MAX_ENLACES = 50  # por tanda
 CASA = os.path.join(os.path.expanduser("~"), "Documents", "ASaver")
 DESCARGAS = os.path.join(CASA, "Descargas")
 TEMPORAL = os.path.join(CASA, ".temporal")
@@ -79,14 +80,43 @@ def guardar_config(cfg: dict) -> None:
         pass
 
 
+def _pendientes() -> list | None:
+    """Paquetes con una versión nueva en PyPI, comprobados a la vez (≈1 s).
+    Devuelve None si no se ha podido comprobar (sin conexión, PyPI caído…)."""
+    from concurrent.futures import ThreadPoolExecutor
+    from importlib.metadata import PackageNotFoundError, version
+
+    def uno(paquete: str):
+        try:
+            actual = version(paquete)
+        except PackageNotFoundError:
+            return paquete
+        with urllib.request.urlopen(f"https://pypi.org/pypi/{paquete}/json", timeout=8) as r:
+            ultima = json.load(r)["info"]["version"]
+        return paquete if ultima != actual else None
+
+    try:
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            return [p for p in ex.map(uno, PAQUETES.split()) if p]
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def actualizar(cfg: dict, forzar: bool = False) -> bool:
-    """Actualiza yt-dlp (y este archivo) como mucho una vez al día."""
+    """Actualiza yt-dlp (y este archivo) como mucho una vez al día.
+    Solo ejecuta pip (lo lento) si PyPI tiene versiones nuevas."""
     if os.environ.get("ASAVER_SIN_ACTUALIZAR"):
         return False
     if not forzar and time.time() - float(cfg.get("ultima_actualizacion") or 0) < 20 * 3600:
         return False
-    paso("Actualizando el motor de descarga (una vez al día, tarda un momento)…")
-    os.system("pip install -U -q --disable-pip-version-check " + PAQUETES)
+    pendientes = _pendientes()
+    if pendientes is None:
+        if not forzar:
+            return False  # sin conexión con PyPI: se vuelve a intentar en la próxima descarga
+        pendientes = PAQUETES.split()  # tras un fallo, que lo intente pip directamente
+    if pendientes:
+        paso("Actualizando el motor de descarga (" + ", ".join(pendientes) + ")…")
+        os.system("pip install -U -q --disable-pip-version-check " + " ".join(pendientes))
     base = cfg.get("base") or ""
     if base:
         try:
@@ -152,13 +182,19 @@ def leer_entrada(arg: str, cfg: dict) -> dict:
         if datos.get("d") in ATAJOS:
             p["destino"] = datos["d"]
             p["destino_web"] = True
-    else:
-        m = re.search(r"https?://\S+", texto)
-        if m:
-            p["url"] = m.group(0).rstrip(").,;'\"")
+        candidatos = datos.get("us") if isinstance(datos.get("us"), list) else [p["url"]]
+    else:  # texto compartido: todos los enlaces que contenga, también varios seguidos
+        candidatos = re.findall(r"https?://\S+", re.sub(r"(?<=\S)(?=https?://)", " ", texto))
     if p["prueba"]:
         return p
-    if not re.match(r"^https?://", p["url"]):
+    urls = []
+    for u in candidatos:
+        u = str(u or "").strip().rstrip(").,;'\"»”’")
+        if re.match(r"^https?://\S+$", u) and u not in urls:
+            urls.append(u)
+    p["urls"] = urls[:MAX_ENLACES]
+    p["url"] = p["urls"][0] if p["urls"] else ""
+    if not p["urls"]:
         raise ValueError("No he recibido ningún enlace. Usa la web de ASaver o comparte un enlace con el atajo «ASaver».")
     if p["calidad"] not in CALIDADES:
         p["calidad"] = "max"
@@ -172,6 +208,7 @@ def opciones(p: dict, carpeta: str) -> dict:
         "windowsfilenames": True,
         "noplaylist": not p["lista"],
         "concurrent_fragment_downloads": 4,
+        "progress_delta": 0.5,  # menos líneas de progreso: el terminal de a-Shell no frena la descarga
         "retries": 5,
         "fragment_retries": 10,
         "socket_timeout": 30,
@@ -341,32 +378,57 @@ def main() -> int:
     limpiar(cfg)
 
     que = "el audio" if p["tipo"] == "audio" else "el vídeo"
-    paso(f"Descargando {que} en la mejor calidad: {p['url']}")
-    try:
-        nombre = descargar(p)
-    except Exception as e:  # noqa: BLE001
-        if not actualizado and _reintentable(e):
+    total = len(p["urls"])
+    nombres, fallidos = [], []
+    for i, url in enumerate(p["urls"], 1):  # varios enlaces: uno tras otro, con las mismas opciones
+        q = dict(p, url=url)
+        paso((f"[{i}/{total}] " if total > 1 else "") + f"Descargando {que} en la mejor calidad: {url}")
+        try:
+            nombres.append(descargar(q))
+            continue
+        except Exception as e:  # noqa: BLE001
+            fallo = e
+        if not actualizado and _reintentable(fallo):
             paso("Ha fallado. Actualizo el motor y lo intento otra vez…")
             actualizar(cfg, forzar=True)
+            actualizado = True  # como mucho una vez por tanda
             try:
-                nombre = descargar(p)
+                nombres.append(descargar(q))
+                continue
             except Exception as e2:  # noqa: BLE001
-                print("\n✖ " + mensaje_error(e2))
-                return 1
-        else:
-            print("\n✖ " + mensaje_error(e))
-            if not type(e).__name__.endswith("DownloadError"):
-                traceback.print_exc()
-            return 1
+                fallo = e2
+        print("\n✖ " + mensaje_error(fallo))
+        if total == 1 and not type(fallo).__name__.endswith("DownloadError"):
+            traceback.print_exc()
+        fallidos.append(url)
 
-    paso(f"¡Listo! {nombre}")
-    if p["destino"] == "lark" and not nombre.lower().endswith(".zip"):
-        print("  Abriendo el atajo «ASaver Lark» para abrirlo en Lark Player…")
-        abrir_guardar(nombre, ATAJOS["lark"])
-    else:  # las listas completas (ZIP) siempre van al menú Compartir: Lark Player no abre ZIP
-        print("  Abriendo el atajo «ASaver Guardar» para guardarlo o compartirlo…")
-        abrir_guardar(nombre)
+    if not nombres:
+        return 1
+    if fallidos:
+        paso(f"Descargados {len(nombres)} de {total}. Han fallado:")
+        for url in fallidos:
+            print("  · " + url)
+        if not os.environ.get("ASAVER_SIN_ATAJOS"):
+            print("  (Sigo en 5 segundos…)")
+            time.sleep(5)  # tiempo para leer qué ha fallado antes de cambiar de app
+    else:
+        paso("¡Listo! " + (nombres[0] if len(nombres) == 1 else f"{len(nombres)} archivos"))
+    entregar(nombres, p["destino"])
     return 0
+
+
+def entregar(nombres: list, destino: str) -> None:
+    """Pasa los archivos terminados (uno por línea) al atajo del destino."""
+    para_lark = [n for n in nombres if not n.lower().endswith(".zip")] if destino == "lark" else []
+    if para_lark:
+        resto = [n for n in nombres if n not in para_lark]
+        if resto:  # Lark Player no abre ZIP: las listas completas se quedan en Descargas
+            print("  Las listas en ZIP se quedan en a-Shell › ASaver › Descargas: " + ", ".join(resto))
+        print("  Abriendo el atajo «ASaver Lark» para abrirlo en Lark Player…")
+        abrir_guardar("\n".join(para_lark), ATAJOS["lark"])
+    else:
+        print("  Abriendo el atajo «ASaver Guardar» para guardarlo o compartirlo…")
+        abrir_guardar("\n".join(nombres))
 
 
 if __name__ == "__main__":
