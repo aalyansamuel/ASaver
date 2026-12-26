@@ -77,14 +77,16 @@
   .fila:has(select:focus-visible) { outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: -3px; }
 
   /* Campo de enlace */
-  .campo { display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 12px; padding: 0 6px 0 14px; min-height: 52px; }
-  .campo svg.enlace { color: var(--faint); flex-shrink: 0; }
-  .campo input {
+  .campo { display: flex; align-items: flex-start; gap: 2px; background: var(--surface); border-radius: 12px; padding: 0 6px 0 14px; min-height: 52px; }
+  .campo svg.enlace { color: var(--faint); flex-shrink: 0; margin-top: 17px; }
+  .campo textarea {
     flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink);
-    font: 17px var(--font); padding: 14px 6px; outline: none;
+    font: 17px/22px var(--font); padding: 15px 6px; margin: 0; outline: none; resize: none;
+    height: 52px; max-height: 162px; white-space: pre; overflow-x: hidden; overflow-y: auto;
   }
-  .campo input::placeholder { color: var(--faint); }
-  .limpiar { width: 36px; height: 36px; display: grid; place-items: center; color: var(--faint); flex-shrink: 0; }
+  .campo textarea::placeholder { color: var(--faint); }
+  .limpiar { width: 36px; height: 36px; margin-top: 8px; display: grid; place-items: center; color: var(--faint); flex-shrink: 0; }
+  .limpiar.mas { color: var(--accent); }
 
   /* Vídeo / Audio */
   .segmentado { display: grid; grid-template-columns: 1fr 1fr; background: var(--fill); border-radius: 9px; padding: 2px; margin-top: 12px; }
@@ -97,6 +99,7 @@
   .interruptor::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); transition: transform .2s; }
   .interruptor:checked { background: var(--ok); }
   .interruptor:checked::after { transform: translateX(20px); }
+  .interruptor:disabled { opacity: .5; cursor: default; }
 
   /* Botón principal: «Pegar enlace» con el campo vacío, «Descargar» con un enlace */
   .cta {
@@ -171,12 +174,17 @@
     dialog.hoja .grupo { background: #2c2c2e; }
   }
   .hoja-cuerpo { padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); }
-  .hoja-cuerpo h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 4px 6px; }
+  .hoja-cuerpo h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 4px 6px; scroll-margin-top: 58px; }
   .hoja-cuerpo .grupo { margin-top: 0; padding: 4px 16px; font-size: 15px; line-height: 1.45; }
   .hoja-cuerpo p { margin: 10px 0; }
   .hoja-cuerpo dl { margin: 6px 0; }
   .hoja-cuerpo dt { font-weight: 600; margin-top: 10px; }
   .hoja-cuerpo dd { margin: 2px 0 10px; color: var(--muted); }
+  .hoja-cuerpo details { border-top: 1px solid var(--sep); margin: 0 -16px; padding: 0 16px; }
+  .hoja-cuerpo summary { color: var(--accent); padding: 12px 0; cursor: pointer; list-style: none; }
+  .hoja-cuerpo summary::-webkit-details-marker { display: none; }
+  .nota { padding: 14px 16px; font-size: 15px; line-height: 1.4; }
+  .nota p { margin: 0 0 10px; }
   .legal { font-size: 12px; color: var(--faint); margin: 22px 4px 0; line-height: 1.5; }
 
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -211,7 +219,7 @@
         </li>
         <li>
           <h3>Instala el motor</h3>
-          <p>Copia el comando, pégalo en <b>a-Shell mini</b> y pulsa <b>Intro</b>. Tarda 1-3 minutos y termina con <b>«ASaver instalado»</b>. Si en [3/3] ves «El motor no se ha instalado», pégalo otra vez.</p>
+          <p>Copia el comando, pégalo en <b>a-Shell mini</b> y pulsa <b>Intro</b>. Tarda 1-3 minutos y termina con <b>«ASaver instalado»</b>. Si ya lo tienes, pegarlo otra vez lo actualiza en segundos.</p>
           <div class="codigo"><code id="cmdInstalar"></code><button type="button" class="pildora" data-copiar="cmdInstalar">Copiar</button></div>
         </li>
         <li>
@@ -232,8 +240,10 @@
           <h3>Crea el atajo «ASaver Guardar»</h3>
           <ol class="sub-pasos">
             <li>Nuevo atajo llamado exactamente <b>ASaver Guardar</b>, con <b>Mostrar en la hoja para compartir</b> activado.</li>
-            <li>Añade <span class="accion">Obtener archivo de la carpeta</span> (<i>Get File from Folder</i>). Carpeta: <b>En mi iPhone › a-Shell mini › ASaver › Descargas</b> (o <b>a-Shell › ASaver › Descargas</b>). Ruta (<i>path</i>): <span class="variable">Entrada del atajo</span>.</li>
-            <li>Añade <span class="accion">Compartir</span> (<i>Share</i>).</li>
+            <li>Añade <span class="accion">Dividir texto</span> (<i>Split Text</i>): <span class="variable">Entrada del atajo</span> por <b>Saltos de línea</b> (<i>New Lines</i>). Así recibe uno o varios archivos.</li>
+            <li>Añade <span class="accion">Repetir con cada</span> (<i>Repeat with Each</i>) con <span class="variable">Texto dividido</span> (<i>Split Text</i>).</li>
+            <li>Añade <span class="accion">Obtener archivo de la carpeta</span> (<i>Get File from Folder</i>) y arrástrala dentro de la repetición. Carpeta: <b>En mi iPhone › a-Shell mini › ASaver › Descargas</b> (o <b>a-Shell › ASaver › Descargas</b>). Ruta (<i>path</i>): <span class="variable">Elemento repetido</span> (<i>Repeat Item</i>).</li>
+            <li>Debajo de <b>Fin de la repetición</b> (<i>End Repeat</i>), añade <span class="accion">Compartir</span> (<i>Share</i>) con <span class="variable">Resultados de la repetición</span> (<i>Repeat Results</i>).</li>
           </ol>
         </li>
         <li>
@@ -248,10 +258,9 @@
           <h3>Opcional: abrir en Lark Player</h3>
           <ol class="sub-pasos">
             <li>Mantén pulsado <b>ASaver Guardar</b> › <b>Duplicar</b> (<i>Duplicate</i>) y llama a la copia exactamente <b>ASaver Lark</b>.</li>
-            <li>Borra <span class="accion">Compartir</span> y añade <span class="accion">Abrir archivo</span> (<i>Open File</i>) con <span class="variable">Archivo</span> (<i>File</i>); en <b>App por omisión</b> (<i>Default App</i>) elige <b>Lark Player</b>.</li>
-            <li>Añade <span class="accion">Esperar</span> (<i>Wait</i>) 3 segundos y <span class="accion">Eliminar archivos</span> (<i>Delete Files</i>) con <span class="variable">Archivo</span>; en su <b>(›)</b> desactiva <b>Confirmar antes de eliminar</b> (<i>Confirm Before Deleting</i>).</li>
-            <li>En <b>Ajustes › Apps › Atajos › Avanzado</b> activa <b>Permitir eliminar sin confirmación</b> (<i>Allow Deleting Without Confirmation</i>).</li>
-            <li>En <b>Guardar en</b>, elige <b>Lark Player</b>.</li>
+            <li>Borra <span class="accion">Compartir</span>. Dentro de la repetición, debajo de «Obtener archivo», añade <span class="accion">Abrir archivo</span> (<i>Open File</i>) con <span class="variable">Archivo</span> (<i>File</i>); en <b>App por omisión</b> (<i>Default App</i>) elige <b>Lark Player</b>.</li>
+            <li>Debajo, aún dentro de la repetición, añade <span class="accion">Esperar</span> (<i>Wait</i>) 3 segundos.</li>
+            <li>En <b>Guardar en</b>, elige <b>Lark Player</b>. No hace falta borrar nada: ASaver vacía la carpeta él solo al empezar la siguiente descarga.</li>
           </ol>
         </li>
       </ol>
@@ -260,8 +269,11 @@
     <!-- Descarga -->
     <form class="campo" id="formUrl" autocomplete="off" style="margin-top:4px">
       <svg class="enlace" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>
-      <input id="url" type="url" inputmode="url" enterkeyhint="go" placeholder="Pega un enlace" aria-label="Enlace" autocapitalize="off" spellcheck="false">
-      <button type="button" class="limpiar oculto" id="btnLimpiar" aria-label="Borrar enlace">
+      <textarea id="url" rows="1" wrap="off" inputmode="url" enterkeyhint="go" placeholder="Pega uno o varios enlaces" aria-label="Enlaces, uno por línea" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <button type="button" class="limpiar mas oculto" id="btnMas" aria-label="Pegar otro enlace">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M12 8v8M8 12h8"/></svg>
+      </button>
+      <button type="button" class="limpiar oculto" id="btnLimpiar" aria-label="Borrar los enlaces">
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".55"/><path d="m8.5 8.5 7 7m0-7-7 7" stroke="var(--surface)" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </form>
@@ -312,7 +324,7 @@
         <span class="fila-texto">Compatible con Fotos</span>
         <input type="checkbox" class="interruptor" id="compatible" role="switch">
       </label>
-      <label class="fila">
+      <label class="fila oculto" id="filaLista">
         <span class="fila-texto">Lista completa</span>
         <input type="checkbox" class="interruptor" id="lista" role="switch">
       </label>
@@ -320,6 +332,13 @@
 
     <button type="button" class="cta" id="btnDescargar">Descargar</button>
     <p id="error" class="error oculto" role="alert"></p>
+    <div class="grupo nota oculto" id="notaVarios">
+      <p>Para recibir varios archivos a la vez, tus atajos tienen que repetir con cada uno.</p>
+      <div class="botones">
+        <button type="button" class="pildora fuerte" id="btnVariosVer">Ver cómo</button>
+        <button type="button" class="pildora" id="btnVariosOk">Ya lo hacen</button>
+      </div>
+    </div>
 
     <section id="recientes" class="oculto" aria-labelledby="tituloRecientes">
       <div class="cabecera-seccion"><h2 id="tituloRecientes">Recientes</h2><button type="button" class="enlace-btn" id="btnBorrarHist">Borrar</button></div>
@@ -335,29 +354,46 @@
   <div class="hoja-cab"><h2 id="tituloAyuda">Ayuda</h2><button type="button" class="enlace-btn" id="btnCerrarAyuda" style="font-weight:600">Listo</button></div>
   <div class="hoja-cuerpo">
     <h3>Cómo funciona</h3>
-    <div class="grupo"><p>Al pulsar <b>Descargar</b> se abre Atajos y a-Shell descarga el archivo en tu iPhone con yt-dlp, en la mejor calidad disponible. Al terminar se abre el menú Compartir o Lark Player.</p></div>
+    <div class="grupo"><p>Al pulsar <b>Descargar</b> se abre Atajos y a-Shell descarga el archivo en tu iPhone con yt-dlp, en la mejor calidad disponible. Al terminar se abre el menú Compartir o Lark Player.</p>
+      <p>No cambies de app mientras descarga: iOS la pondría en pausa.</p></div>
 
     <h3>Opciones</h3>
     <div class="grupo"><dl>
       <dt>Calidad</dt><dd>La máxima disponible o un límite, como 4K o 1080p.</dd>
       <dt>Compatible con Fotos</dt><dd>MP4 H.264, que se ve en Fotos y en cualquier app. En YouTube suele quedarse en 1080p: desactívalo para conseguir 4K.</dd>
-      <dt>Formato de audio</dt><dd>M4A es el mejor para iPhone, MP3 el más universal. Los dos llevan carátula.</dd>
-      <dt>Guardar en</dt><dd>El menú Compartir (Fotos, Archivos u otra app) o directamente Lark Player, con el atajo «ASaver Lark».</dd>
-      <dt>Lista completa</dt><dd>Si el enlace es una lista de reproducción, descarga todo en un ZIP, que siempre llega al menú Compartir.</dd>
+      <dt>Formato de audio</dt><dd>M4A es el mejor para iPhone: en YouTube se guarda tal cual, sin convertir, así que tarda y ocupa menos. MP3 es el más universal. Los dos llevan carátula.</dd>
+      <dt>Guardar en</dt><dd>El menú Compartir (Fotos, Archivos u otra app) o directamente Lark Player. Lo que ya está en Lark se borra solo de la carpeta Descargas al empezar la siguiente descarga.</dd>
+      <dt>Lista completa</dt><dd>Aparece cuando el enlace es de una lista de reproducción. Descarga todo en un ZIP, que siempre llega al menú Compartir.</dd>
+      <dt>Repetir</dt><dd>Con ↻ en Recientes. Si lo descargaste hace menos de una hora, se abre al momento.</dd>
     </dl></div>
+
+    <h3 id="ayudaVarios">Varios enlaces</h3>
+    <div class="grupo"><p>Pega varios a la vez, o pega uno y añade más con <b>＋</b>. Se descargan uno tras otro con las mismas opciones y llegan todos al final.</p>
+      <details id="pasosVarios">
+        <summary>Preparar los atajos (una sola vez)</summary>
+        <p>Haz esto en «ASaver Guardar» y en «ASaver Lark»:</p>
+        <ol class="sub-pasos">
+          <li>Añade <b>Dividir texto</b> (<i>Split Text</i>) y arrástrala justo debajo de <b>Recibir</b> (<i>Receive</i>): <b>Entrada del atajo</b> por <b>Saltos de línea</b> (<i>New Lines</i>).</li>
+          <li>Añade <b>Repetir con cada</b> (<i>Repeat with Each</i>) y arrástrala debajo de la anterior, con <b>Texto dividido</b> (<i>Split Text</i>).</li>
+          <li>Arrastra <b>Fin de la repetición</b> (<i>End Repeat</i>): en «ASaver Guardar», justo encima de <b>Compartir</b> (<i>Share</i>); en «ASaver Lark», debajo de <b>Esperar</b> (<i>Wait</i>).</li>
+          <li>En <b>Obtener archivo</b> (<i>Get file</i>), que ahora queda dentro, cambia la ruta (<i>path</i>) por <b>Elemento repetido</b> (<i>Repeat Item</i>).</li>
+          <li>En «ASaver Guardar», <b>Compartir</b> pasa a usar <b>Resultados de la repetición</b> (<i>Repeat Results</i>). En «ASaver Lark», quita <b>Eliminar</b> (<i>Delete</i>) y <b>Detener y generar</b> (<i>Stop and output</i>) si los tienes.</li>
+        </ol>
+      </details></div>
 
     <h3>Desde otras apps</h3>
     <div class="grupo"><p>En YouTube, TikTok o Instagram toca <b>Compartir › ASaver</b>. Descarga el vídeo en máxima calidad y lo envía al último destino que elegiste aquí.</p></div>
 
     <h3>Configuración del iPhone</h3>
-    <div class="grupo"><p>Los pasos de instalación y los atajos, por si reinstalas o cambias de iPhone.</p>
+    <div class="grupo"><p>ASaver se actualiza solo. Si algo deja de funcionar, copia el comando, pégalo en a-Shell y pulsa Intro: lo pone al día en segundos y conserva tu configuración.</p>
       <div class="botones" style="margin-bottom:12px">
-        <button type="button" class="pildora fuerte" id="btnVerPasos">Ver los pasos</button>
-        <button type="button" class="pildora" id="btnProbar2">Probar la configuración</button>
+        <button type="button" class="pildora fuerte" data-copiar="cmdInstalar">Copiar comando</button>
+        <button type="button" class="pildora" id="btnProbar2">Probar</button>
+        <button type="button" class="pildora" id="btnVerPasos">Ver los pasos</button>
       </div>
     </div>
 
-    <p class="legal">Usa ASaver con contenido propio o que tengas derecho a descargar. El contenido con DRM (Netflix, Spotify…) no es compatible. Motor: yt-dlp y a-Shell, de código abierto.</p>
+    <p class="legal">Usa ASaver con contenido propio o que tengas derecho a descargar. El contenido con DRM (Netflix, Spotify…) no es compatible. Motor: yt-dlp y a-Shell, de código abierto.<br><span id="version"></span></p>
   </div>
 </dialog>
 
@@ -373,7 +409,16 @@
   const BASE = new URL('./', location.href).href;
   const mostrar = (el, si = true) => el.classList.toggle('oculto', !si);
   const error = (msg) => { $('error').textContent = msg || ''; mostrar($('error'), !!msg); };
-  const urlDe = (t) => ((t || '').match(/https?:\/\/\S+/) || [])[0];
+  const WEB = '3.0';
+  const MOTOR = '1.7';  // si el iPhone tiene uno anterior, se actualiza solo en la siguiente descarga
+  const MAX = 30;       // enlaces por tanda
+  // Todos los enlaces de un texto: separados por líneas, espacios o pegados uno tras otro; sin repetidos.
+  const urlsDe = (t) => {
+    const vistos = new Set();
+    return ((t || '').replace(/(\S)(https?:\/\/)/g, '$1 $2').match(/https?:\/\/\S+/g) || [])
+      .map((u) => u.replace(/[),.;'"»”’]+$/, ''))
+      .filter((u) => !vistos.has(u) && vistos.add(u));
+  };
 
   // ---------- Atajos ----------
   const b64url = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -382,18 +427,22 @@
     if (window.__asaverPrueba) { window.__ultimoAtajo = url; return; }
     location.href = url;
   }
-  const probar = () => abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ prueba: true })));
+  const probar = () => abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ prueba: true, v: MOTOR })));
 
   // ---------- Configuración (se oculta cuando está hecha) ----------
   $('cmdInstalar').textContent = `python3 -c "B='${BASE}';import urllib.request as u;exec(u.urlopen(B+'ios/instalar.py').read())"`;
-  const estaListo = () => LS.get('asaver_ios_listo', false) || LS.get('asaver_ios_hist', []).length > 0;
+  if (LS.get('asaver_ios_hist', []).length) LS.set('asaver_ios_listo', true);  // ya ha descargado: está configurado
+  const estaListo = () => LS.get('asaver_ios_listo', false);
   function pintarGuia(abrir) {
     const listo = estaListo();
     mostrar($('guia'), abrir || !listo);
     $('btnHecho').textContent = listo ? 'Ocultar los pasos' : 'Ya funciona';
     if (abrir || !listo) $('guia').open = true;
   }
-  $('btnHecho').onclick = () => { LS.set('asaver_ios_listo', true); pintarGuia(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  $('btnHecho').onclick = () => {
+    if (!estaListo()) LS.set('asaver_varios_ok', true);  // la guía actual ya crea los atajos con repetición
+    LS.set('asaver_ios_listo', true); pintarGuia(false); window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   $('btnProbar').onclick = probar;
   $('btnProbar2').onclick = () => { $('ayuda').close(); probar(); };
   $('btnVerPasos').onclick = () => {
@@ -402,20 +451,23 @@
     $('guia').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   document.querySelectorAll('[data-copiar]').forEach((b) => {
+    const nombre = b.textContent;
     b.onclick = async () => {
       const el = $(b.dataset.copiar);
       try { await navigator.clipboard.writeText(el.textContent); b.textContent = 'Copiado'; }
       catch {
+        if ($('ayuda').open) $('btnVerPasos').click();  // el comando está en el paso 2
         const r = document.createRange(); r.selectNodeContents(el);
         const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
         b.textContent = 'Seleccionado';
       }
-      setTimeout(() => { b.textContent = 'Copiar'; }, 1800);
+      setTimeout(() => { b.textContent = nombre; }, 1800);
     };
   });
 
   // ---------- Ayuda ----------
   const ayuda = $('ayuda');
+  $('version').textContent = `ASaver ${WEB}, motor ${MOTOR}`;
   $('btnAyuda').onclick = () => ayuda.showModal();
   $('btnCerrarAyuda').onclick = () => ayuda.close();
   ayuda.addEventListener('click', (e) => { if (e.target === ayuda) ayuda.close(); });
@@ -437,7 +489,6 @@
   recordar('formatoAudio', 'asaver_faudio', 'm4a');
   recordar('destino', 'asaver_destino', 'compartir');
   recordar('compatible', 'asaver_compat', true, 'checked');
-  // «Lista completa» no se recuerda a propósito: empieza apagada para no descargar listas enteras sin querer.
 
   let tipo = LS.get('asaver_tipo', 'video') === 'audio' ? 'audio' : 'video';
   function elegirTipo(t) {
@@ -445,56 +496,116 @@
     $('tabVideo').setAttribute('aria-pressed', t === 'video');
     $('tabAudio').setAttribute('aria-pressed', t === 'audio');
     mostrar($('filaCalidad'), t === 'video');
-    mostrar($('filaCompatible'), t === 'video');
     mostrar($('filaFormato'), t === 'audio');
+    pintarCompatible();
   }
+  // Para Lark Player el vídeo va siempre en MP4: la opción solo hace falta con el menú Compartir
+  const pintarCompatible = () => mostrar($('filaCompatible'), tipo === 'video' && $('destino').value !== 'lark');
+  $('destino').addEventListener('change', pintarCompatible);
   $('tabVideo').onclick = () => elegirTipo('video');
   $('tabAudio').onclick = () => elegirTipo('audio');
   elegirTipo(tipo);
 
-  // ---------- Enlace y botón principal ----------
-  function pintarBoton() {
-    const hay = !!$('url').value.trim();
-    mostrar($('btnLimpiar'), hay);
-    $('btnDescargar').textContent = !hay && puedePegar ? 'Pegar enlace'
-      : $('destino').value === 'lark' ? 'Descargar en Lark Player' : 'Descargar';
+  // ---------- Enlaces y botón principal ----------
+  const campo = $('url');
+  const ajustar = () => { campo.style.height = (Math.min(campo.value.split('\n').length, 6) * 22 + 30) + 'px'; };
+  let quiereLista = false;
+  $('lista').addEventListener('change', () => { quiereLista = $('lista').checked; });
+  // «Lista completa» solo aparece si el enlace trae una lista. Si es una lista sin vídeo concreto, va entera.
+  function pintarLista(us) {
+    const pura = (u) => /\/playlist\?|\/sets\//i.test(u);
+    const mixta = us.some((u) => /[?&]list=/.test(u) && !pura(u));
+    const entera = us.some(pura);
+    if (!mixta) quiereLista = false;
+    mostrar($('filaLista'), mixta || entera);
+    $('lista').disabled = entera && !mixta;
+    $('lista').checked = mixta ? quiereLista : entera;
   }
-  $('url').addEventListener('input', () => { error(''); pintarBoton(); });
-  $('destino').addEventListener('change', pintarBoton);
-  $('btnLimpiar').onclick = () => { $('url').value = ''; error(''); pintarBoton(); $('url').focus(); };
-  $('formUrl').addEventListener('submit', (ev) => { ev.preventDefault(); descargar(); });
-  $('btnDescargar').onclick = async () => {
-    if ($('url').value.trim() || !puedePegar) return descargar();
+  function pintarBoton() {
+    const hay = !!campo.value.trim();
+    const us = urlsDe(campo.value);
+    const n = us.length;
+    try { sessionStorage.setItem('asaver_borrador', campo.value); } catch {}
+    pintarLista(us);
+    mostrar($('notaVarios'), false);
+    const lark = $('destino').value === 'lark';
+    mostrar($('btnLimpiar'), hay);
+    mostrar($('btnMas'), hay && puedePegar);
+    $('btnDescargar').textContent = !hay && puedePegar ? 'Pegar enlace'
+      : n > 1 ? (lark ? `Descargar ${n} en Lark Player` : `Descargar ${n} enlaces`)
+      : lark ? 'Descargar en Lark Player' : 'Descargar';
+  }
+  // Pone los enlaces en el campo, uno por línea (añadidos a los que ya había si «sumar»)
+  function ponerUrls(nuevos, sumar) {
+    const antes = sumar ? urlsDe(campo.value) : [];
+    const todos = urlsDe([...antes, ...nuevos].join('\n'));
+    if (sumar && todos.length === antes.length) { error('Ese enlace ya está en la lista.'); return; }
+    campo.value = todos.slice(0, MAX).join('\n');
+    error(todos.length > MAX ? `Como máximo ${MAX} enlaces a la vez.` : '');
+    ajustar(); pintarBoton();
+  }
+  async function pegar(sumar) {
     try {
-      const u = urlDe(await navigator.clipboard.readText());
-      if (u) { $('url').value = u; error(''); pintarBoton(); }
+      const us = urlsDe(await navigator.clipboard.readText());
+      if (us.length) ponerUrls(us, sumar);
       else error('No hay ningún enlace copiado. Copia uno o escríbelo arriba.');
-    } catch { $('url').focus(); }
-  };
+    } catch { campo.focus(); }
+  }
+  campo.addEventListener('input', () => { error(''); ajustar(); pintarBoton(); });
+  campo.addEventListener('paste', (e) => {  // pegar a mano también suma enlaces, uno por línea
+    const us = urlsDe(e.clipboardData && e.clipboardData.getData('text'));
+    if (!us.length) return;
+    e.preventDefault();
+    ponerUrls(us, !!campo.value.trim());
+  });
+  campo.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); descargar(); }
+  });
+  $('destino').addEventListener('change', pintarBoton);
+  $('btnLimpiar').onclick = () => { campo.value = ''; error(''); ajustar(); pintarBoton(); campo.focus(); };
+  $('btnMas').onclick = () => pegar(true);
+  $('formUrl').addEventListener('submit', (ev) => { ev.preventDefault(); descargar(); });
+  $('btnDescargar').onclick = () => (campo.value.trim() || !puedePegar ? descargar() : pegar(false));
 
   function enviar(d) {
-    abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ u: d.url, t: d.tipo, c: d.calidad, m: d.compatible, f: d.formato, l: d.lista, d: d.destino || 'compartir' })));
+    const us = d.urls || [d.url];
+    const lark = d.destino === 'lark';
+    const datos = { u: us[0], t: d.tipo, c: d.calidad, m: lark || d.compatible, f: d.formato, l: !!d.lista, d: lark ? 'lark' : 'compartir', v: MOTOR };
+    if (us.length > 1) datos.us = us;
+    abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify(datos)));
   }
   function descargar() {
     error('');
-    const u = urlDe($('url').value.trim());
-    if (!u) { error('Pega un enlace que empiece por http.'); $('url').focus(); return; }
-    const d = { url: u, tipo, calidad: $('calidad').value, compatible: $('compatible').checked, formato: $('formatoAudio').value, lista: $('lista').checked, destino: $('destino').value };
-    guardarHistorial(d);
-    enviar(d);
-    $('url').value = '';  // listo para el siguiente enlace; el anterior queda en Recientes
-    pintarBoton();
+    const us = urlsDe(campo.value);
+    if (!us.length) { error('Pega uno o varios enlaces que empiecen por http.'); campo.focus(); return; }
+    const urls = us.slice(0, MAX);
+    if (urls.length > 1 && !LS.get('asaver_varios_ok', false)) {  // solo se pregunta la primera vez
+      mostrar($('notaVarios')); $('notaVarios').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return;
+    }
+    const base = { tipo, calidad: $('calidad').value, compatible: $('compatible').checked, formato: $('formatoAudio').value, lista: $('lista').checked, destino: $('destino').value };
+    guardarHistorial(urls.map((url) => ({ ...base, url })));
+    enviar({ ...base, urls });
+    campo.value = '';  // listo para la siguiente tanda; los enlaces quedan en Recientes
+    ajustar(); pintarBoton();
+    LS.set('asaver_ios_listo', true);
     pintarGuia(false);
   }
+  $('btnVariosOk').onclick = () => { LS.set('asaver_varios_ok', true); descargar(); };
+  $('btnVariosVer').onclick = () => {
+    $('pasosVarios').open = true;
+    ayuda.showModal();
+    $('ayudaVarios').scrollIntoView({ block: 'start' });
+  };
 
   // ---------- Recientes: 2 a la vista y el resto al expandir ----------
   const VISIBLES = 2;
   let verTodo = false;
   const FORMATOS = { m4a: 'M4A', mp3: 'MP3', original: 'original', flac: 'FLAC', opus: 'Opus', wav: 'WAV' };
-  function guardarHistorial(d) {
-    const h = LS.get('asaver_ios_hist', []).filter((x) => !(x.url === d.url && x.tipo === d.tipo));
-    h.unshift({ ...d, fecha: Date.now() });
-    LS.set('asaver_ios_hist', h.slice(0, 20));
+  function guardarHistorial(lista) {  // uno o varios enlaces; el primero queda arriba
+    const ahora = Date.now();
+    const nuevos = lista.map((d) => ({ ...d, fecha: ahora }));
+    const h = LS.get('asaver_ios_hist', []).filter((x) => !nuevos.some((d) => x.url === d.url && x.tipo === d.tipo));
+    LS.set('asaver_ios_hist', [...nuevos, ...h].slice(0, 20));
     pintarHistorial();
   }
   function cuando(f) {
@@ -516,7 +627,7 @@
     const a = document.createElement('span'); a.textContent = detalle;
     const b = document.createElement('span'); b.textContent = cuando(x.fecha);
     m.append(a, b); usar.append(t, m);
-    usar.onclick = () => { $('url').value = x.url; error(''); pintarBoton(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    usar.onclick = () => { campo.value = x.url; error(''); ajustar(); pintarBoton(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     const otra = document.createElement('button');
     otra.type = 'button'; otra.className = 'otra';
     otra.setAttribute('aria-label', 'Descargar otra vez');
@@ -541,8 +652,12 @@
 
   // Enlace recibido en la dirección (?url=...)
   const q = new URLSearchParams(location.search);
-  const recibido = urlDe(q.get('url') || q.get('text') || '');
-  if (recibido) { $('url').value = recibido; history.replaceState(null, '', location.pathname); }
+  const recibidos = urlsDe((q.get('url') || '') + '\n' + (q.get('text') || ''));
+  if (recibidos.length) { ponerUrls(recibidos, false); history.replaceState(null, '', location.pathname); }
+  else {  // lo que habías pegado sigue ahí si Safari recarga la página
+    let borrador = ''; try { borrador = sessionStorage.getItem('asaver_borrador') || ''; } catch {}
+    if (borrador) { campo.value = borrador; ajustar(); }
+  }
 
   mostrar($('avisoNoIOS'), !esIOS);
   pintarGuia(false);
@@ -550,6 +665,14 @@
   pintarBoton();
   if ('serviceWorker' in navigator && window.isSecureContext) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    navigator.serviceWorker.addEventListener('message', (e) => {  // hay una versión nueva: se muestra sin cerrar y abrir
+      if (e.data !== 'nueva-version' || ayuda.open || document.activeElement === campo) return;
+      try {  // como mucho una recarga por minuto, por si el servidor alterna entre dos versiones
+        if (Date.now() - (sessionStorage.getItem('asaver_recarga') || 0) < 60000) return;
+        sessionStorage.setItem('asaver_recarga', Date.now());
+      } catch { return; }
+      location.reload();
+    });
   }
 })();
 </script>
