@@ -3,7 +3,8 @@
 Web personal para descargar vídeo y audio **en el propio iPhone**, sin ordenador.
 
 - La web (esta carpeta, publicada con GitHub Pages) solo es la interfaz: no ejecuta nada en los servidores de GitHub.
-- La descarga la hace el iPhone con [a-Shell mini](https://apps.apple.com/app/id1543537943) y [yt-dlp](https://github.com/yt-dlp/yt-dlp), mediante atajos de la app Atajos: «ASaver», «ASaver Guardar» y, si se quiere, «ASaver Lark».
+- La descarga la hace el iPhone con [a-Shell mini](https://apps.apple.com/app/id1543537943) y [yt-dlp](https://github.com/yt-dlp/yt-dlp), mediante atajos de la app Atajos: «ASaver», «ASaver Guardar» y, si se quiere, «ASaver Lark», «ASaver Onda» o uno por cada app que se añada.
+- Onda es otra web y en el iPhone no puede recibir archivos: ASaver deja la canción en la carpeta de Dropbox que Onda revisa al abrirse. El permiso es solo de escritura y se guarda en el iPhone.
 - Los pasos de configuración están en la propia web.
 
 | Archivo | Qué es |
