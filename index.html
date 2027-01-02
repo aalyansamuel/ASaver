@@ -64,7 +64,7 @@
   /* Grupos y filas */
   .grupo { background: var(--surface); border-radius: 12px; overflow: hidden; margin-top: 12px; }
   .fila { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px; }
-  .grupo > .fila + .fila::before, .grupo li + li::before {
+  .grupo > .fila:not(.oculto) ~ .fila::before, .lista li + li::before {
     content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--sep);
   }
   .fila-texto { flex: 1; min-width: 0; }
@@ -172,6 +172,7 @@
   @media (prefers-color-scheme: dark) {
     dialog.hoja, .hoja-cab { background: #1c1c1e; }   /* hoja elevada, como en iOS */
     dialog.hoja .grupo { background: #2c2c2e; }
+    dialog.hoja { --fill: #48484a; }                  /* botones y etiquetas, visibles sobre el grupo */
   }
   .hoja-cuerpo { padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); }
   .hoja-cuerpo h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 4px 6px; scroll-margin-top: 58px; }
@@ -183,6 +184,16 @@
   .hoja-cuerpo details { border-top: 1px solid var(--sep); margin: 0 -16px; padding: 0 16px; }
   .hoja-cuerpo summary { color: var(--accent); padding: 12px 0; cursor: pointer; list-style: none; }
   .hoja-cuerpo summary::-webkit-details-marker { display: none; }
+  .hoja-cuerpo .pasos { padding: 0; }
+  .hoja-cuerpo .pasos > li:first-child { border-top: 0; }
+  .hoja-cuerpo .pasos h3 { font-size: 16px; color: var(--ink); margin: 0 0 4px; }
+  .hoja-intro { font-size: 15px; line-height: 1.45; color: var(--muted); margin: 0 4px 14px !important; }
+  .hoja-cuerpo .lista li { min-height: 44px; }
+  .dato { display: block; margin: 10px 0; font-size: 13px; color: var(--muted); }
+  .dato input {
+    display: block; width: 100%; margin-top: 5px; padding: 11px 12px; border: 0; border-radius: 10px;
+    background: var(--bg); color: var(--ink); font: 16px var(--font);
+  }
   .nota { padding: 14px 16px; font-size: 15px; line-height: 1.4; }
   .nota p { margin: 0 0 10px; }
   .legal { font-size: 12px; color: var(--faint); margin: 22px 4px 0; line-height: 1.5; }
@@ -262,6 +273,7 @@
             <li>Debajo, aún dentro de la repetición, añade <span class="accion">Esperar</span> (<i>Wait</i>) 3 segundos.</li>
             <li>En <b>Guardar en</b>, elige <b>Lark Player</b>. No hace falta borrar nada: ASaver vacía la carpeta él solo al empezar la siguiente descarga.</li>
           </ol>
+          <p>¿Onda u otra app? Elígela en <b>Guardar en</b> y sigue sus pasos.</p>
         </li>
       </ol>
     </details>
@@ -317,7 +329,7 @@
         <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
         <select id="destino" aria-label="Guardar en">
           <option value="compartir" data-corto="Compartir">Menú Compartir (Fotos, Archivos, apps)</option>
-          <option value="lark" data-corto="Lark Player">Lark Player</option>
+          <option value="lark">Lark Player</option>
         </select>
       </label>
       <label class="fila" id="filaCompatible">
@@ -332,6 +344,10 @@
 
     <button type="button" class="cta" id="btnDescargar">Descargar</button>
     <p id="error" class="error oculto" role="alert"></p>
+    <div class="grupo nota oculto" id="notaOnda">
+      <p>Onda aún no está conectada. Sin eso, tendrás que elegir tú la canción cuando se abra.</p>
+      <div class="botones"><button type="button" class="pildora fuerte" id="btnNotaOnda">Conectar Onda</button></div>
+    </div>
     <div class="grupo nota oculto" id="notaVarios">
       <p>Para recibir varios archivos a la vez, tus atajos tienen que repetir con cada uno.</p>
       <div class="botones">
@@ -354,7 +370,7 @@
   <div class="hoja-cab"><h2 id="tituloAyuda">Ayuda</h2><button type="button" class="enlace-btn" id="btnCerrarAyuda" style="font-weight:600">Listo</button></div>
   <div class="hoja-cuerpo">
     <h3>Cómo funciona</h3>
-    <div class="grupo"><p>Al pulsar <b>Descargar</b> se abre Atajos y a-Shell descarga el archivo en tu iPhone con yt-dlp, en la mejor calidad disponible. Al terminar se abre el menú Compartir o Lark Player.</p>
+    <div class="grupo"><p>Al pulsar <b>Descargar</b> se abre Atajos y a-Shell descarga el archivo en tu iPhone con yt-dlp, en la mejor calidad disponible. Al terminar se abre el menú Compartir o la app que hayas elegido.</p>
       <p>No cambies de app mientras descarga: iOS la pondría en pausa.</p></div>
 
     <h3>Opciones</h3>
@@ -362,10 +378,19 @@
       <dt>Calidad</dt><dd>La máxima disponible o un límite, como 4K o 1080p.</dd>
       <dt>Compatible con Fotos</dt><dd>MP4 H.264, que se ve en Fotos y en cualquier app. En YouTube suele quedarse en 1080p: desactívalo para conseguir 4K.</dd>
       <dt>Formato de audio</dt><dd>M4A es el mejor para iPhone: en YouTube se guarda tal cual, sin convertir, así que tarda y ocupa menos. MP3 es el más universal. Los dos llevan carátula.</dd>
-      <dt>Guardar en</dt><dd>El menú Compartir (Fotos, Archivos u otra app) o directamente Lark Player. Lo que ya está en Lark se borra solo de la carpeta Descargas al empezar la siguiente descarga.</dd>
-      <dt>Lista completa</dt><dd>Aparece cuando el enlace es de una lista de reproducción. Descarga todo en un ZIP, que siempre llega al menú Compartir.</dd>
+      <dt>Guardar en</dt><dd>El menú Compartir (Fotos, Archivos), Lark Player, Onda u otra app. Vídeo y audio recuerdan cada uno el suyo.</dd>
+      <dt>Limpieza</dt><dd>ASaver borra solo su copia de la carpeta Descargas: con Onda, al momento; con Lark Player, al empezar la siguiente descarga; con lo demás, a los 3 días.</dd>
+      <dt>Lista completa</dt><dd>Aparece cuando el enlace es de una lista de reproducción. Descarga todo en un ZIP, que siempre llega al menú Compartir. En Onda entra canción a canción.</dd>
       <dt>Repetir</dt><dd>Con ↻ en Recientes. Si lo descargaste hace menos de una hora, se abre al momento.</dd>
     </dl></div>
+
+    <h3>Onda y otras apps</h3>
+    <div class="grupo"><p>Onda recibe las canciones a través de tu Dropbox. Para cualquier otra app que abra canciones o vídeos basta con un atajo.</p>
+      <div class="botones" style="margin-bottom:12px">
+        <button type="button" class="pildora fuerte" id="btnConfOnda">Configurar Onda</button>
+        <button type="button" class="pildora" id="btnConfOtra">Añadir otra app</button>
+      </div>
+    </div>
 
     <h3 id="ayudaVarios">Varios enlaces</h3>
     <div class="grupo"><p>Pega varios a la vez, o pega uno y añade más con <b>＋</b>. Se descargan uno tras otro con las mismas opciones y llegan todos al final.</p>
@@ -382,7 +407,7 @@
       </details></div>
 
     <h3>Desde otras apps</h3>
-    <div class="grupo"><p>En YouTube, TikTok o Instagram toca <b>Compartir › ASaver</b>. Descarga el vídeo en máxima calidad y lo envía al último destino que elegiste aquí.</p></div>
+    <div class="grupo"><p>En YouTube, TikTok o Instagram toca <b>Compartir › ASaver</b>. Descarga el vídeo en máxima calidad y lo envía al último destino que elegiste aquí. Si es Onda, baja solo el audio.</p></div>
 
     <h3>Configuración del iPhone</h3>
     <div class="grupo"><p>ASaver se actualiza solo. Si algo deja de funcionar, copia el comando, pégalo en a-Shell y pulsa Intro: lo pone al día en segundos y conserva tu configuración.</p>
@@ -394,6 +419,76 @@
     </div>
 
     <p class="legal">Usa ASaver con contenido propio o que tengas derecho a descargar. El contenido con DRM (Netflix, Spotify…) no es compatible. Motor: yt-dlp y a-Shell, de código abierto.<br><span id="version"></span></p>
+  </div>
+</dialog>
+
+<dialog class="hoja" id="onda" aria-labelledby="tituloOnda">
+  <div class="hoja-cab"><h2 id="tituloOnda">Guardar en Onda</h2><button type="button" class="enlace-btn" data-cerrar style="font-weight:600">Listo</button></div>
+  <div class="hoja-cuerpo">
+    <p class="hoja-intro">En el iPhone, una web como Onda no puede recibir archivos de otra app. ASaver deja la canción en tu Dropbox y Onda la añade sola al abrirse. Se prepara una vez.</p>
+    <div class="grupo"><ol class="pasos">
+      <li>
+        <h3>Conecta Onda con Dropbox</h3>
+        <p>En Onda, entra en <b>Ajustes › Importación automática</b> y sigue sus pasos. Después activa <b>Borrar de Dropbox después de importar</b>.</p>
+      </li>
+      <li>
+        <h3>Crea el atajo «ASaver Onda»</h3>
+        <ol class="sub-pasos">
+          <li>En <b>Atajos</b>, pulsa <b>+</b> y llámalo exactamente <b>ASaver Onda</b>.</li>
+          <li>Añade <span class="accion">Abrir app</span> (<i>Open App</i>), toca <b>App</b> y elige <b>Onda</b>.</li>
+          <li>Si Onda no sale en la lista, quita esa acción y añade <span class="accion">Abrir URL</span> (<i>Open URLs</i>) con:</li>
+        </ol>
+        <div class="codigo"><code id="urlOnda"></code><button type="button" class="pildora" data-copiar="urlOnda">Copiar</button></div>
+        <ol class="sub-pasos" start="4">
+          <li>Pruébalo con <b>▶</b>. Si no se abre Onda, usa <span class="accion">Ir a inicio</span> (<i>Go to Home Screen</i>) y la abrirás tú con un toque.</li>
+        </ol>
+      </li>
+      <li>
+        <h3>Da permiso a ASaver</h3>
+        <p>Solo para guardar archivos: no puede ver lo que tienes en Dropbox.</p>
+        <label class="dato">App key, la misma que en Onda
+          <input id="dbxClave" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></label>
+        <p>Está en <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener" style="color:var(--accent)">Dropbox Developers</a> › tu app › <b>Settings</b>.</p>
+        <div class="botones"><a class="pildora fuerte" id="dbxAutorizar" href="#" target="_blank" rel="noopener">Autorizar en Dropbox</a></div>
+        <label class="dato">Código que te da Dropbox
+          <input id="dbxCodigo" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></label>
+        <label class="dato">Carpeta de Dropbox, la misma que en Onda
+          <input id="dbxCarpeta" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></label>
+        <p id="dbxError" class="error oculto" role="alert" style="margin:0 0 10px"></p>
+        <div class="botones">
+          <button type="button" class="pildora fuerte" id="dbxConectar">Conectar</button>
+          <button type="button" class="pildora oculto" id="dbxFuera">Quitar el permiso</button>
+        </div>
+      </li>
+    </ol></div>
+    <p class="legal">Sin Dropbox también funciona, pero eliges tú la canción: en Onda, + › Elegir canciones › a-Shell › ASaver › Descargas.</p>
+  </div>
+</dialog>
+
+<dialog class="hoja" id="otra" aria-labelledby="tituloOtra">
+  <div class="hoja-cab"><h2 id="tituloOtra">Otra app</h2><button type="button" class="enlace-btn" data-cerrar style="font-weight:600">Listo</button></div>
+  <div class="hoja-cuerpo">
+    <p class="hoja-intro">Vale cualquier app que abra canciones o vídeos, como VLC o Documents.</p>
+    <div class="grupo"><ol class="pasos">
+      <li>
+        <h3>Escribe su nombre</h3>
+        <label class="dato" style="margin-top:0"><input id="otraNombre" aria-label="Nombre de la app" placeholder="VLC" maxlength="30" autocorrect="off" autocomplete="off" spellcheck="false"></label>
+        <p id="otraError" class="error oculto" role="alert" style="margin:0"></p>
+      </li>
+      <li>
+        <h3>Crea su atajo</h3>
+        <ol class="sub-pasos">
+          <li>En <b>Atajos</b>, mantén pulsado <b>ASaver Lark</b> › <b>Duplicar</b> (<i>Duplicate</i>) y llama a la copia exactamente <b>ASaver <span data-otra></span></b>.</li>
+          <li>En <span class="accion">Abrir archivo</span> (<i>Open File</i>), cambia <b>Lark Player</b> por <b data-otra></b>.</li>
+          <li>Si la copia tiene <b>Eliminar</b> (<i>Delete</i>), quítalo: ASaver borra su copia a los 3 días.</li>
+        </ol>
+        <div class="botones"><button type="button" class="pildora fuerte" id="otraAnadir">Añadir</button></div>
+      </li>
+    </ol></div>
+    <div id="otrasApps" class="oculto">
+      <h3>Añadidas</h3>
+      <ul class="grupo lista" id="otrasLista" style="padding:0 0 0 16px"></ul>
+    </div>
   </div>
 </dialog>
 
@@ -409,8 +504,8 @@
   const BASE = new URL('./', location.href).href;
   const mostrar = (el, si = true) => el.classList.toggle('oculto', !si);
   const error = (msg) => { $('error').textContent = msg || ''; mostrar($('error'), !!msg); };
-  const WEB = '3.0';
-  const MOTOR = '1.7';  // si el iPhone tiene uno anterior, se actualiza solo en la siguiente descarga
+  const WEB = '3.1';
+  const MOTOR = '1.8';  // si el iPhone tiene uno anterior, se actualiza solo en la siguiente descarga
   const MAX = 30;       // enlaces por tanda
   // Todos los enlaces de un texto: separados por líneas, espacios o pegados uno tras otro; sin repetidos.
   const urlsDe = (t) => {
@@ -427,10 +522,12 @@
     if (window.__asaverPrueba) { window.__ultimoAtajo = url; return; }
     location.href = url;
   }
-  const probar = () => abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ prueba: true, v: MOTOR })));
+  const pedir = (datos) => abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify({ ...datos, v: MOTOR })));
+  const probar = () => pedir({ prueba: true });
 
   // ---------- Configuración (se oculta cuando está hecha) ----------
   $('cmdInstalar').textContent = `python3 -c "B='${BASE}';import urllib.request as u;exec(u.urlopen(B+'ios/instalar.py').read())"`;
+  $('urlOnda').textContent = `webapp://${location.host}/OndAS/`;
   if (LS.get('asaver_ios_hist', []).length) LS.set('asaver_ios_listo', true);  // ya ha descargado: está configurado
   const estaListo = () => LS.get('asaver_ios_listo', false);
   function pintarGuia(abrir) {
@@ -456,7 +553,7 @@
       const el = $(b.dataset.copiar);
       try { await navigator.clipboard.writeText(el.textContent); b.textContent = 'Copiado'; }
       catch {
-        if ($('ayuda').open) $('btnVerPasos').click();  // el comando está en el paso 2
+        if (ayuda.open) $('btnVerPasos').click();  // el comando está en el paso 2
         const r = document.createRange(); r.selectNodeContents(el);
         const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
         b.textContent = 'Seleccionado';
@@ -470,7 +567,8 @@
   $('version').textContent = `ASaver ${WEB}, motor ${MOTOR}`;
   $('btnAyuda').onclick = () => ayuda.showModal();
   $('btnCerrarAyuda').onclick = () => ayuda.close();
-  ayuda.addEventListener('click', (e) => { if (e.target === ayuda) ayuda.close(); });
+  const hojas = [...document.querySelectorAll('dialog.hoja')];
+  hojas.forEach((h) => h.addEventListener('click', (e) => { if (e.target === h || e.target.closest('[data-cerrar]')) h.close(); }));
 
   // ---------- Opciones (se recuerdan) ----------
   function pintarValor(sel) {
@@ -487,23 +585,46 @@
   }
   recordar('calidad', 'asaver_calidad', 'max');
   recordar('formatoAudio', 'asaver_faudio', 'm4a');
-  recordar('destino', 'asaver_destino', 'compartir');
   recordar('compatible', 'asaver_compat', true, 'checked');
 
+  // Destinos: vídeo y audio recuerdan cada uno el suyo. Onda es solo de música; las demás apps se añaden por su nombre.
   let tipo = LS.get('asaver_tipo', 'video') === 'audio' ? 'audio' : 'video';
+  const destino = $('destino');
+  const apps = () => LS.get('asaver_apps', []);
+  const nombreDe = (d) => ({ lark: 'Lark Player', onda: 'Onda' })[d] || (/^app:/.test(d || '') ? d.slice(4) : '');
+  function pintarDestinos() {
+    const lista = ['compartir', 'lark', ...(tipo === 'audio' ? ['onda'] : []), ...apps().map((a) => 'app:' + a), 'otra'];
+    destino.replaceChildren(...lista.map((v) => new Option(nombreDe(v) || (v === 'otra' ? 'Otra app…' : 'Menú Compartir (Fotos, Archivos, apps)'), v)));
+    destino.options[0].dataset.corto = 'Compartir';
+    const d = LS.get('asaver_destino_' + tipo, LS.get('asaver_destino', 'compartir'));
+    destino.value = lista.includes(d) ? d : 'compartir';
+    pintarValor(destino);
+  }
+  function elegirDestino(d) {
+    LS.set('asaver_destino_' + tipo, d);
+    pintarDestinos(); pintarCompatible(); pintarBoton();
+  }
+  destino.addEventListener('change', () => {
+    const d = destino.value;
+    if (d === 'otra') { pintarDestinos(); abrirOtra(); return; }
+    elegirDestino(d);
+    if (d === 'onda' && !ondaLista()) abrirOnda();
+  });
+  const ondaLista = () => LS.get('asaver_onda_ok', false);
+
   function elegirTipo(t) {
     tipo = t; LS.set('asaver_tipo', t);
     $('tabVideo').setAttribute('aria-pressed', t === 'video');
     $('tabAudio').setAttribute('aria-pressed', t === 'audio');
     mostrar($('filaCalidad'), t === 'video');
     mostrar($('filaFormato'), t === 'audio');
+    pintarDestinos();
     pintarCompatible();
   }
   // Para Lark Player el vídeo va siempre en MP4: la opción solo hace falta con el menú Compartir
-  const pintarCompatible = () => mostrar($('filaCompatible'), tipo === 'video' && $('destino').value !== 'lark');
-  $('destino').addEventListener('change', pintarCompatible);
-  $('tabVideo').onclick = () => elegirTipo('video');
-  $('tabAudio').onclick = () => elegirTipo('audio');
+  const pintarCompatible = () => mostrar($('filaCompatible'), tipo === 'video' && destino.value !== 'lark');
+  $('tabVideo').onclick = () => { elegirTipo('video'); pintarBoton(); };
+  $('tabAudio').onclick = () => { elegirTipo('audio'); pintarBoton(); };
   elegirTipo(tipo);
 
   // ---------- Enlaces y botón principal ----------
@@ -528,12 +649,13 @@
     try { sessionStorage.setItem('asaver_borrador', campo.value); } catch {}
     pintarLista(us);
     mostrar($('notaVarios'), false);
-    const lark = $('destino').value === 'lark';
+    const app = nombreDe(destino.value);
+    mostrar($('notaOnda'), destino.value === 'onda' && !ondaLista());
     mostrar($('btnLimpiar'), hay);
     mostrar($('btnMas'), hay && puedePegar);
     $('btnDescargar').textContent = !hay && puedePegar ? 'Pegar enlace'
-      : n > 1 ? (lark ? `Descargar ${n} en Lark Player` : `Descargar ${n} enlaces`)
-      : lark ? 'Descargar en Lark Player' : 'Descargar';
+      : n > 1 ? (app ? `Descargar ${n} en ${app}` : `Descargar ${n} enlaces`)
+      : app ? `Descargar en ${app}` : 'Descargar';
   }
   // Pone los enlaces en el campo, uno por línea (añadidos a los que ya había si «sumar»)
   function ponerUrls(nuevos, sumar) {
@@ -561,7 +683,6 @@
   campo.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); descargar(); }
   });
-  $('destino').addEventListener('change', pintarBoton);
   $('btnLimpiar').onclick = () => { campo.value = ''; error(''); ajustar(); pintarBoton(); campo.focus(); };
   $('btnMas').onclick = () => pegar(true);
   $('formUrl').addEventListener('submit', (ev) => { ev.preventDefault(); descargar(); });
@@ -569,20 +690,19 @@
 
   function enviar(d) {
     const us = d.urls || [d.url];
-    const lark = d.destino === 'lark';
-    const datos = { u: us[0], t: d.tipo, c: d.calidad, m: lark || d.compatible, f: d.formato, l: !!d.lista, d: lark ? 'lark' : 'compartir', v: MOTOR };
+    const datos = { u: us[0], t: d.tipo, c: d.calidad, m: d.destino === 'lark' || d.compatible, f: d.formato, l: !!d.lista, d: d.destino || 'compartir' };
     if (us.length > 1) datos.us = us;
-    abrirAtajo('ASaver', 'ASAVER1.' + b64url(JSON.stringify(datos)));
+    pedir(datos);
   }
   function descargar() {
     error('');
     const us = urlsDe(campo.value);
     if (!us.length) { error('Pega uno o varios enlaces que empiecen por http.'); campo.focus(); return; }
     const urls = us.slice(0, MAX);
-    if (urls.length > 1 && !LS.get('asaver_varios_ok', false)) {  // solo se pregunta la primera vez
+    if (urls.length > 1 && destino.value !== 'onda' && !LS.get('asaver_varios_ok', false)) {  // solo la primera vez; a Onda llegan por Dropbox
       mostrar($('notaVarios')); $('notaVarios').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return;
     }
-    const base = { tipo, calidad: $('calidad').value, compatible: $('compatible').checked, formato: $('formatoAudio').value, lista: $('lista').checked, destino: $('destino').value };
+    const base = { tipo, calidad: $('calidad').value, compatible: $('compatible').checked, formato: $('formatoAudio').value, lista: $('lista').checked, destino: destino.value };
     guardarHistorial(urls.map((url) => ({ ...base, url })));
     enviar({ ...base, urls });
     campo.value = '';  // listo para la siguiente tanda; los enlaces quedan en Recientes
@@ -596,6 +716,97 @@
     ayuda.showModal();
     $('ayudaVarios').scrollIntoView({ block: 'start' });
   };
+
+  // ---------- Onda: permiso para que ASaver deje canciones en Dropbox (OAuth con PKCE, sin servidor) ----------
+  const b64bytes = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const clave = $('dbxClave'), codigo = $('dbxCodigo'), carpeta = $('dbxCarpeta'), autorizar = $('dbxAutorizar');
+  const dbxError = (msg) => { $('dbxError').textContent = msg || ''; mostrar($('dbxError'), !!msg); };
+  let secreto = null, reto = '';
+  async function prepararPermiso() {  // el secreto se conserva 2 horas: Safari puede recargar la web mientras estás en Dropbox
+    secreto = LS.get('asaver_dbx', null);
+    if (!secreto || Date.now() - secreto.hora > 72e5) {
+      secreto = { v: b64bytes(crypto.getRandomValues(new Uint8Array(48))), hora: Date.now() };
+      LS.set('asaver_dbx', secreto);
+    }
+    reto = b64bytes(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secreto.v))));
+    pintarPermiso();
+  }
+  function pintarPermiso() {
+    const k = clave.value.trim();
+    autorizar.href = !k || !reto ? '#' : 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({
+      client_id: k, response_type: 'code', token_access_type: 'offline', scope: 'files.content.write',
+      code_challenge: reto, code_challenge_method: 'S256' });
+  }
+  function abrirOnda() {
+    clave.value = LS.get('asaver_dbx_clave', '');
+    carpeta.value = LS.get('asaver_dbx_carpeta', '/Onda');
+    $('dbxConectar').textContent = ondaLista() ? 'Guardar y probar' : 'Conectar';
+    mostrar($('dbxFuera'), ondaLista());
+    dbxError('');
+    LS.set('asaver_onda_abierta', Date.now());
+    if (!$('onda').open) $('onda').showModal();
+    prepararPermiso().catch(() => dbxError('Abre ASaver con https para poder conectar Dropbox.'));
+  }
+  $('onda').addEventListener('close', () => LS.set('asaver_onda_abierta', 0));
+  clave.addEventListener('input', () => { LS.set('asaver_dbx_clave', clave.value.trim()); dbxError(''); pintarPermiso(); });
+  autorizar.addEventListener('click', (e) => {
+    if (autorizar.getAttribute('href') !== '#') return;
+    e.preventDefault(); dbxError('Pega antes la App key.'); clave.focus();
+  });
+  $('dbxConectar').onclick = () => {
+    const k = clave.value.trim(), c = codigo.value.trim();
+    if (!k) { dbxError('Pega la App key.'); clave.focus(); return; }
+    if (!c && !ondaLista()) { dbxError('Pega el código que te da Dropbox al autorizar.'); codigo.focus(); return; }
+    const f = carpeta.value.trim() || '/Onda';
+    LS.set('asaver_dbx_carpeta', f);
+    LS.set('asaver_onda_ok', true);
+    codigo.value = '';
+    $('onda').close(); pintarBoton();
+    pedir({ prueba: true, dropbox: { k, c, cv: secreto ? secreto.v : '', f } });
+  };
+  $('dbxFuera').onclick = () => {
+    LS.set('asaver_onda_ok', false);
+    $('onda').close(); pintarBoton();
+    pedir({ prueba: true, dropbox: { fuera: true } });
+  };
+  $('btnConfOnda').onclick = () => { ayuda.close(); abrirOnda(); };
+  $('btnNotaOnda').onclick = abrirOnda;
+
+  // ---------- Otra app: un atajo «ASaver <nombre>», copia del de Lark Player ----------
+  const otraNombre = $('otraNombre');
+  const nombreApp = () => otraNombre.value.replace(/["'/\\\n\r]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+  const otraError = (msg) => { $('otraError').textContent = msg || ''; mostrar($('otraError'), !!msg); };
+  function pintarOtra() {
+    document.querySelectorAll('[data-otra]').forEach((e) => { e.textContent = nombreApp() || 'VLC'; });
+    mostrar($('otrasApps'), apps().length > 0);
+    $('otrasLista').replaceChildren(...apps().map((a) => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'fila-texto'; n.textContent = a;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'enlace-btn'; b.style.paddingRight = '16px';
+      b.textContent = 'Quitar'; b.setAttribute('aria-label', 'Quitar ' + a);
+      b.onclick = () => { LS.set('asaver_apps', apps().filter((x) => x !== a)); pintarOtra(); pintarDestinos(); pintarCompatible(); pintarBoton(); };
+      li.append(n, b);
+      return li;
+    }));
+  }
+  function abrirOtra() { otraNombre.value = ''; otraError(''); pintarOtra(); $('otra').showModal(); }
+  otraNombre.addEventListener('input', () => { otraError(''); pintarOtra(); });
+  otraNombre.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); otraNombre.blur(); } });
+  $('otraAnadir').onclick = () => {
+    const n = nombreApp();
+    if (!n) { otraError('Escribe el nombre de la app.'); otraNombre.focus(); return; }
+    let d = /^lark( player)?$/i.test(n) ? 'lark' : /^onda$/i.test(n) ? 'onda' : '';
+    if (!d) {
+      const ya = apps().find((a) => a.toLowerCase() === n.toLowerCase());
+      if (!ya) LS.set('asaver_apps', [...apps(), n]);
+      d = 'app:' + (ya || n);
+    }
+    $('otra').close();
+    if (d === 'onda') elegirTipo('audio');
+    elegirDestino(d);
+    if (d === 'onda' && !ondaLista()) abrirOnda();
+  };
+  $('btnConfOtra').onclick = () => { ayuda.close(); abrirOtra(); };
 
   // ---------- Recientes: 2 a la vista y el resto al expandir ----------
   const VISIBLES = 2;
@@ -623,7 +834,7 @@
     const m = document.createElement('div'); m.className = 'l-meta';
     const detalle = (x.tipo === 'audio' ? 'Audio ' + (FORMATOS[x.formato] || 'M4A')
       : 'Vídeo, ' + (x.calidad === 'max' || !x.calidad ? 'máxima calidad' : x.calidad === '2160' ? '4K' : x.calidad + 'p'))
-      + (x.destino === 'lark' ? ', en Lark Player' : '');
+      + (nombreDe(x.destino) ? ', en ' + nombreDe(x.destino) : '');
     const a = document.createElement('span'); a.textContent = detalle;
     const b = document.createElement('span'); b.textContent = cuando(x.fecha);
     m.append(a, b); usar.append(t, m);
@@ -663,10 +874,11 @@
   pintarGuia(false);
   pintarHistorial();
   pintarBoton();
+  if (Date.now() - LS.get('asaver_onda_abierta', 0) < 9e5) abrirOnda();  // vuelves de Dropbox y Safari había recargado la web
   if ('serviceWorker' in navigator && window.isSecureContext) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
     navigator.serviceWorker.addEventListener('message', (e) => {  // hay una versión nueva: se muestra sin cerrar y abrir
-      if (e.data !== 'nueva-version' || ayuda.open || document.activeElement === campo) return;
+      if (e.data !== 'nueva-version' || hojas.some((h) => h.open) || document.activeElement === campo) return;
       try {  // como mucho una recarga por minuto, por si el servidor alterna entre dos versiones
         if (Date.now() - (sessionStorage.getItem('asaver_recarga') || 0) < 60000) return;
         sessionStorage.setItem('asaver_recarga', Date.now());

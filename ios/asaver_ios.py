@@ -13,12 +13,15 @@ La entrada puede ser:
 Al terminar abre, con los nombres de los archivos (uno por línea), uno de estos atajos:
   · «ASaver Guardar»: muestra el menú Compartir (Guardar vídeo, Guardar en Archivos, otras apps…).
   · «ASaver Lark»: abre cada archivo directamente en Lark Player («Abrir en…»).
+  · «ASaver Onda»: abre Onda, que recoge la canción de la carpeta de Dropbox donde la deja ASaver.
+  · «ASaver <nombre>»: lo mismo que el de Lark Player, con cualquier otra app añadida en la web.
 """
 
 from __future__ import annotations
 
 import base64
 import gzip
+import http.client
 import importlib
 import importlib.util
 import json
@@ -32,11 +35,12 @@ import threading
 import time
 import traceback
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
 
-VERSION = "1.7"
+VERSION = "1.8"
 WEB_OFICIAL = "https://aalyansamuel.github.io/ASaver/"
 MAX_ENLACES = 50       # por tanda
 MAX_MIX = 50           # las «mix» de YouTube no tienen final
@@ -47,13 +51,16 @@ DESCARGAS = os.path.join(CASA, "Descargas")
 TEMPORAL = os.path.join(CASA, ".temporal")
 CONFIG = os.path.join(CASA, "config.json")
 REGISTRO = os.path.join(CASA, ".entregas.json")
+DROPBOX = os.path.join(CASA, ".dropbox.json")  # permiso para dejar canciones en Dropbox; es personal: no se comparte
 CACHE = os.path.join(os.path.expanduser("~"), "Library", "Caches", "yt-dlp")  # ~/.cache no se puede escribir en iOS
-ATAJOS = {"compartir": "ASaver Guardar", "lark": "ASaver Lark"}  # destino → atajo que recibe los archivos
+# Destino → atajo que recibe los archivos. Las apps añadidas en la web son «app:Nombre» → «ASaver Nombre»
+ATAJOS = {"compartir": "ASaver Guardar", "lark": "ASaver Lark", "onda": "ASaver Onda"}
 COMPLEMENTO = "yt-dlp-apple-webkit-jsi"  # resuelve los retos de YouTube con el WebKit del iPhone
 PAQUETES = f"yt-dlp yt-dlp-ejs {COMPLEMENTO} mutagen certifi"
 CALIDADES = {"max", "2160", "1440", "1080", "720", "480", "360"}
 FORMATOS_AUDIO = {"mp3", "m4a", "opus", "flac", "wav", "original"}
 EXT_LARK = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".mp4", ".m4v", ".mov"}  # lo demás va al menú Compartir
+EXT_ONDA = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".aif", ".aiff"}
 AUXILIARES = (".part", ".ytdl", ".temp", ".jpg", ".jpeg", ".webp", ".png")
 
 DEFECTO = {
@@ -62,7 +69,7 @@ DEFECTO = {
     "calidad": "max",
     "compatible": True,      # MP4 H.264: se ve en Fotos y en cualquier app del iPhone
     "formato_audio": "m4a",
-    "destino": "compartir",  # «compartir» o «lark»; la web lo cambia con la última opción elegida
+    "destino": "compartir",  # «compartir», «lark», «onda» o «app:Nombre»; la última opción elegida en la web
     "dias_conservar": 3,     # días que se guarda en Descargas lo enviado al menú Compartir
     "base": WEB_OFICIAL,     # dirección de la web (para buscar versiones nuevas de este archivo)
     "ultima_actualizacion": 0,
@@ -315,14 +322,20 @@ def preparar_motor(cfg: dict) -> Revision | None:
 # --------------------------------------------------------------------------- #
 # Entrada
 
+def destino_valido(d) -> str:
+    """«compartir», «lark», «onda» o «app:Nombre»; cadena vacía si no es ninguno."""
+    d = str(d or "")
+    return d if d in ATAJOS or re.fullmatch(r"app:[^\s'\"/\\][^\n\r'\"/\\]{0,39}", d) else ""
+
+
 def leer_entrada(arg: str, cfg: dict) -> dict:
     # Quita comillas sobrantes, también las curvas que pone el iPhone al escribir (‘ ’ “ ”)
     texto = urllib.parse.unquote((arg or "").strip().strip("'\"‘’“”")).strip().strip("'\"‘’“”").strip()
     p = {
         "tipo": cfg["tipo"], "calidad": str(cfg["calidad"]),
         "compatible": bool(cfg["compatible"]), "formato_audio": cfg["formato_audio"],
-        "destino": cfg.get("destino") if cfg.get("destino") in ATAJOS else "compartir",
-        "destino_web": False, "lista": False, "prueba": False, "version_web": "",
+        "destino": destino_valido(cfg.get("destino")) or "compartir",
+        "destino_web": False, "lista": False, "prueba": False, "version_web": "", "dropbox": None,
     }
     if texto.startswith("ASAVER1."):
         crudo = texto[len("ASAVER1."):]
@@ -338,20 +351,23 @@ def leer_entrada(arg: str, cfg: dict) -> dict:
             "lista": bool(datos.get("l")),
             "prueba": bool(datos.get("prueba")),
             "version_web": str(datos.get("v") or ""),
+            "dropbox": datos.get("dropbox") if isinstance(datos.get("dropbox"), dict) else None,
         })
-        if datos.get("d") in ATAJOS:
+        if destino_valido(datos.get("d")):
             p["destino"] = datos["d"]
             p["destino_web"] = True
         candidatos = datos.get("us") if isinstance(datos.get("us"), list) else [datos.get("u")]
     else:  # texto compartido: todos los enlaces que contenga, también varios seguidos
         candidatos = re.findall(r"https?://\S+", re.sub(r"(?<=\S)(?=https?://)", " ", texto))
+        if p["destino"] == "onda":  # Onda es solo de música
+            p["tipo"] = "audio"
     urls = []
     for u in candidatos:
         u = str(u or "").strip().rstrip(").,;'\"»”’")
         if re.match(r"^https?://\S+$", u) and u not in urls:
             urls.append(u)
     p["urls"] = urls[:MAX_ENLACES]
-    if not p["urls"] and not p["prueba"]:
+    if not p["urls"] and not p["prueba"] and not p["dropbox"]:
         raise ValueError("No he recibido ningún enlace. Usa la web de ASaver o comparte un enlace con el atajo «ASaver».")
     if p["calidad"] not in CALIDADES:
         p["calidad"] = "max"
@@ -492,9 +508,20 @@ def _partes(archivo: str) -> tuple[str, str, str]:
     return (m.group(1) if m else ""), base, ext.lower()
 
 
-def descargar(motor, p: dict, url: str, seguir: bool = False) -> dict:
-    """Descarga un enlace y lo deja en Descargas. Devuelve {archivo, titulo, destino}.
-    Con «seguir» aprovecha lo que ya se había bajado antes de un corte."""
+def destino_real(destino: str, ext: str) -> str:
+    """El destino pedido o, si esa app no abre el formato, el menú Compartir."""
+    vale = ext in EXT_LARK if destino == "lark" else ext in EXT_ONDA if destino == "onda" else ext != ".zip"
+    return destino if vale else "compartir"
+
+
+def nombre_para(destino: str, titulo: str, reserva: str = "ASaver") -> str:
+    """Sin tildes si el archivo se abre en otra app; con ellas en el menú Compartir y en Onda."""
+    return nombre_para_ios(titulo, destino not in ("compartir", "onda"), reserva)
+
+
+def descargar(motor, p: dict, url: str, seguir: bool = False) -> list:
+    """Descarga un enlace y lo deja en Descargas. Devuelve [{archivo, titulo, destino}…]: uno, o uno por
+    canción si es una lista para Onda. Con «seguir» aprovecha lo que ya se había bajado antes de un corte."""
     if not seguir:
         shutil.rmtree(TEMPORAL, ignore_errors=True)
     os.makedirs(TEMPORAL, exist_ok=True)
@@ -511,23 +538,26 @@ def descargar(motor, p: dict, url: str, seguir: bool = False) -> dict:
         print(f"  ({motor.errores} de la lista no se han podido descargar; sigo con el resto.)")
 
     reserva = "audio" if p["tipo"] == "audio" else "video"
-    if len(archivos) == 1:
-        origen = os.path.join(TEMPORAL, archivos[0])
-        _, titulo, ext = _partes(archivos[0])
-    else:  # lista de reproducción o publicación con varios vídeos: todo en un ZIP
-        titulo, ext = info.get("title") or "ASaver", ".zip"
-        origen = os.path.join(TEMPORAL, "lista.zip")
-        with zipfile.ZipFile(origen, "w", zipfile.ZIP_STORED) as z:
-            for f in archivos:
-                indice, base, e = _partes(f)
-                dentro = unicodedata.normalize("NFC", nombre_para_ios(base, False, reserva))
-                z.write(os.path.join(TEMPORAL, f), (f"{indice} - " if indice else "") + dentro + e)
-                os.remove(os.path.join(TEMPORAL, f))  # no ocupa el doble mientras se crea
-    destino = "lark" if p["destino"] == "lark" and ext in EXT_LARK else "compartir"
-    nombre = _libre(nombre_para_ios(titulo, destino == "lark", reserva), ext)
-    shutil.move(origen, os.path.join(DESCARGAS, nombre))
-    os.utime(os.path.join(DESCARGAS, nombre))
-    return {"archivo": nombre, "titulo": titulo, "destino": destino}
+
+    def dejar(origen: str, titulo: str, ext: str) -> dict:
+        destino = destino_real(p["destino"], ext)
+        nombre = _libre(nombre_para(destino, titulo, reserva), ext)
+        shutil.move(origen, os.path.join(DESCARGAS, nombre))
+        os.utime(os.path.join(DESCARGAS, nombre))
+        return {"archivo": nombre, "titulo": titulo, "destino": destino}
+
+    if len(archivos) == 1 or (p["destino"] == "onda" and p["tipo"] == "audio"):
+        return [dejar(os.path.join(TEMPORAL, f), *_partes(f)[1:]) for f in archivos]
+
+    # Lista de reproducción o publicación con varios vídeos: todo en un ZIP
+    origen = os.path.join(TEMPORAL, "lista.zip")
+    with zipfile.ZipFile(origen, "w", zipfile.ZIP_STORED) as z:
+        for f in archivos:
+            indice, base, e = _partes(f)
+            dentro = unicodedata.normalize("NFC", nombre_para_ios(base, False, reserva))
+            z.write(os.path.join(TEMPORAL, f), (f"{indice} - " if indice else "") + dentro + e)
+            os.remove(os.path.join(TEMPORAL, f))  # no ocupa el doble mientras se crea
+    return [dejar(origen, info.get("title") or "ASaver", ".zip")]
 
 
 def diagnostico(e: BaseException) -> tuple[str, str]:
@@ -583,7 +613,8 @@ def clave_de(p: dict, url: str) -> str:
 def limpiar(cfg: dict, p: dict) -> tuple[list, dict]:
     """Deja la carpeta al día antes de empezar, sin depender del atajo ni de sus permisos:
       · lo que ya se abrió en Lark Player se borra (Lark guarda su propia copia);
-      · lo enviado al menú Compartir caduca a los días indicados en config.json.
+      · lo enviado a Onda se borró al subirlo;
+      · lo enviado al menú Compartir o a otra app caduca a los días indicados en config.json.
     Devuelve el registro y lo que se puede volver a abrir sin descargarlo: {clave: entrega}."""
     primera_vez = not os.path.exists(REGISTRO)
     registro = _leer_json(REGISTRO, [])
@@ -620,9 +651,9 @@ def limpiar(cfg: dict, p: dict) -> tuple[list, dict]:
 def reutilizar(entrega: dict, destino: str) -> dict:
     """La misma descarga, hecha hace un momento: se vuelve a abrir (con el nombre que pide su destino)."""
     base, ext = os.path.splitext(entrega["archivo"])
-    nuevo = "lark" if destino == "lark" and ext in EXT_LARK else "compartir"
+    nuevo = destino_real(destino, ext)
     if nuevo != entrega.get("destino"):
-        nombre = nombre_para_ios(entrega.get("titulo") or base, nuevo == "lark")
+        nombre = nombre_para(nuevo, entrega.get("titulo") or base)
         if nombre != base:
             nombre = _libre(nombre, ext)
             os.replace(os.path.join(DESCARGAS, entrega["archivo"]), os.path.join(DESCARGAS, nombre))
@@ -632,10 +663,230 @@ def reutilizar(entrega: dict, destino: str) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# Onda, a través de Dropbox
+#
+# Onda es una web instalada, y en el iPhone una web no puede recibir archivos de otra app. Lo que sí hace
+# es mirar una carpeta de Dropbox cada vez que se abre: ASaver deja ahí la canción y después abre Onda.
+
+DBX_API = os.environ.get("ASAVER_DROPBOX") or "https://api.dropboxapi.com"  # la variable es para las pruebas
+DBX_SUBIDA = os.environ.get("ASAVER_DROPBOX") or "https://content.dropboxapi.com"
+TROZO = 100 * 1024 * 1024  # Dropbox admite 150 MB por petición; lo que pase de aquí va por partes
+ESPERA_ONDA = 32           # Onda no vuelve a mirar Dropbox hasta que pasan 30 s de la última vez
+
+
+class ErrorDropbox(Exception):
+    """Fallo explicado para la persona; «codigo» y «resumen» son lo que ha respondido Dropbox."""
+
+    def __init__(self, mensaje: str, codigo: int = 0, resumen: str = ""):
+        super().__init__(mensaje)
+        self.codigo, self.resumen = codigo, resumen
+
+
+class _Trozo:
+    """Parte de un archivo que se lee a medida que se envía, con el avance en pantalla."""
+
+    def __init__(self, ruta: str, desde: int, largo: int, total: int):
+        self.f = open(ruta, "rb")
+        self.f.seek(desde)
+        self.queda, self.hecho, self.total, self.visto = largo, desde, max(total, 1), -1
+
+    def read(self, n: int = -1) -> bytes:
+        datos = self.f.read(self.queda if n is None or n < 0 else min(n, self.queda))
+        self.queda -= len(datos)
+        self.hecho += len(datos)
+        if not datos:
+            self.f.close()
+        elif self.hecho * 20 // self.total != self.visto:  # cada 5 %
+            self.visto = self.hecho * 20 // self.total
+            print(f"\r  Subiendo… {self.hecho * 100 // self.total} %", end="", flush=True)
+        return datos
+
+
+def _dbx_http(url: str, cuerpo, cabeceras: dict) -> dict:
+    """Petición a Dropbox. Si se corta la red o pide esperar, la repite; «cuerpo» es una función que
+    devuelve los datos, para que cada intento empiece desde el principio."""
+    for intento in range(4):
+        try:
+            pet = urllib.request.Request(url, data=cuerpo(), headers=cabeceras)
+            with urllib.request.urlopen(pet, timeout=60) as r:
+                datos = json.loads(r.read().decode("utf-8") or "null")
+            return datos if isinstance(datos, dict) else {}
+        except urllib.error.HTTPError as e:
+            texto = e.read().decode("utf-8", "replace")
+            ocupado = e.code == 429 or e.code >= 500
+            if ocupado and intento < 3:
+                m = re.match(r"\d+", e.headers.get("Retry-After") or "")
+                time.sleep(min(int(m.group()) if m else 2 * (intento + 1), 20))
+                continue
+            raise ErrorDropbox("Dropbox no responde ahora mismo." if ocupado
+                               else f"Dropbox ha rechazado la petición ({e.code}).", e.code, texto) from None
+        except (OSError, http.client.HTTPException, ValueError):
+            if intento == 3:
+                raise ErrorDropbox("No hay conexión con Dropbox.") from None
+            time.sleep(1.5 * (intento + 1))
+    return {}
+
+
+def _dbx_permiso(datos: dict) -> dict:
+    return _dbx_http(DBX_API + "/oauth2/token", lambda: urllib.parse.urlencode(datos).encode(), {})
+
+
+def _dbx_acceso(con: dict, renovar: bool = False) -> str:
+    """Llave temporal (4 horas) que se saca del permiso guardado."""
+    if renovar or not con.get("acceso") or time.time() > float(con.get("caduca") or 0):
+        try:
+            r = _dbx_permiso({"grant_type": "refresh_token", "refresh_token": con["permiso"], "client_id": con["clave"]})
+        except ErrorDropbox as e:
+            if e.codigo in (400, 401):
+                raise ErrorDropbox("Dropbox ha retirado el permiso de ASaver. Vuelve a darlo en la web: "
+                                   "Ayuda › Configurar Onda.", e.codigo, e.resumen) from None
+            raise
+        con.update(acceso=r["access_token"], caduca=time.time() + int(r.get("expires_in") or 14400) - 120)
+        _guardar_conexion(con)
+    return con["acceso"]
+
+
+def _guardar_conexion(con: dict) -> None:
+    _guardar_json(DROPBOX, con)
+    try:
+        os.chmod(DROPBOX, 0o600)
+    except OSError:
+        pass
+
+
+def _dbx(con: dict, punto: str, arg: dict, cuerpo=None, largo: int = 0) -> dict:
+    """Llama a la API: con «cuerpo» sube contenido y sin él es una orden normal."""
+    for renovar in (False, True):
+        cabeceras = {"Authorization": "Bearer " + _dbx_acceso(con, renovar)}
+        if cuerpo:
+            cabeceras.update({"Dropbox-API-Arg": json.dumps(arg), "Content-Type": "application/octet-stream",
+                              "Content-Length": str(largo)})
+        else:
+            cabeceras["Content-Type"] = "application/json"
+        try:
+            return _dbx_http(f"{DBX_SUBIDA if cuerpo else DBX_API}/2/{punto}",
+                             cuerpo or (lambda: json.dumps(arg).encode()), cabeceras)
+        except ErrorDropbox as e:
+            if "missing_scope" in e.resumen:
+                raise ErrorDropbox("A tu app de Dropbox le falta el permiso files.content.write: márcalo en "
+                                   "Permissions, pulsa Submit y vuelve a conectar.", e.codigo, e.resumen) from None
+            if e.codigo == 401 and not renovar:
+                continue  # la llave ha caducado antes de tiempo: se pide otra
+            if "insufficient_space" in e.resumen:
+                raise ErrorDropbox("Tu Dropbox está lleno.", e.codigo, e.resumen) from None
+            raise
+    return {}
+
+
+def _carpeta_dropbox(texto) -> str:
+    """«Onda» o «Música/Onda Files/» → «/Onda», «/Música/Onda Files»; cadena vacía si es la raíz."""
+    partes = unicodedata.normalize("NFC", str(texto or "Onda")).replace("\\", "/").split("/")
+    return "".join("/" + x.strip() for x in partes if x.strip())
+
+
+def _subir(con: dict, ruta: str, nombre: str) -> None:
+    total = os.path.getsize(ruta)
+    final = {"path": f"{con.get('carpeta') or ''}/{nombre}", "mode": "add", "autorename": True, "mute": True}
+
+    def parte(punto: str, arg: dict, desde: int, largo: int) -> dict:
+        return _dbx(con, punto, arg, lambda: _Trozo(ruta, desde, largo, total), largo)
+
+    if total <= TROZO:
+        parte("files/upload", final, 0, total)
+        return
+    sesion = parte("files/upload_session/start", {"close": False}, 0, TROZO)["session_id"]
+    desde = TROZO
+    while total - desde > TROZO:
+        parte("files/upload_session/append_v2", {"cursor": {"session_id": sesion, "offset": desde}, "close": False},
+              desde, TROZO)
+        desde += TROZO
+    parte("files/upload_session/finish", {"cursor": {"session_id": sesion, "offset": desde}, "commit": final},
+          desde, total - desde)
+
+
+def conectar_onda(d: dict, cfg: dict) -> int:
+    """Guarda el permiso de Dropbox que llega de la web (código de un solo uso) y prueba el atajo."""
+    con = _leer_json(DROPBOX, {})
+    con = con if isinstance(con, dict) else {}
+    if d.get("fuera"):
+        if con.get("permiso"):
+            try:
+                _dbx_http(DBX_API + "/2/auth/token/revoke", lambda: b"null",
+                          {"Authorization": "Bearer " + _dbx_acceso(con), "Content-Type": "application/json"})
+            except ErrorDropbox:
+                pass  # aunque falle, aquí se olvida
+        _borrar(DROPBOX)
+        paso("ASaver ya no tiene permiso en tu Dropbox.")
+        return 0
+    paso("Conectando con Dropbox…")
+    codigo = str(d.get("c") or "").strip()
+    try:
+        if codigo and codigo != con.get("codigo"):
+            clave = str(d.get("k") or "").strip()
+            try:
+                r = _dbx_permiso({"grant_type": "authorization_code", "code": codigo,
+                                  "code_verifier": str(d.get("cv") or ""), "client_id": clave})
+            except ErrorDropbox as e:
+                if "client" in e.resumen or "app" in e.resumen.lower():
+                    raise ErrorDropbox("La App key no es correcta. Cópiala de la pestaña Settings de tu app de Dropbox.") from None
+                if e.codigo in (400, 401):
+                    raise ErrorDropbox("El código no vale o ya se ha usado. En la web, pulsa «Autorizar en Dropbox» "
+                                       "otra vez y pega el código nuevo.") from None
+                raise
+            con = {"clave": clave, "permiso": r["refresh_token"], "acceso": r["access_token"],
+                   "caduca": time.time() + int(r.get("expires_in") or 14400) - 120, "codigo": codigo}
+        if not con.get("permiso"):
+            raise ErrorDropbox("Falta el código de Dropbox. En la web, pulsa «Autorizar en Dropbox» y pégalo.")
+        con["carpeta"] = _carpeta_dropbox(d.get("f"))
+        if con["carpeta"]:
+            try:
+                _dbx(con, "files/create_folder_v2", {"path": con["carpeta"], "autorename": False})
+            except ErrorDropbox as e:
+                if "conflict" not in e.resumen:  # «conflict»: la carpeta ya existe
+                    raise
+    except ErrorDropbox as e:
+        print("\n✖", e)
+        return 1
+    _guardar_conexion(con)
+    print(f"  ✓ Conectado. Las canciones irán a Dropbox › {con['carpeta'].strip('/').replace('/', ' › ') or 'carpeta principal'}.")
+    paso("Pruebo el atajo «ASaver Onda»…")
+    cfg["onda_abierta"] = 0
+    abrir_onda([], cfg)
+    return 0
+
+
+SIN_CONECTAR = "sin conectar"
+
+
+def enviar_a_onda(hechos: list) -> str:
+    """Sube las canciones y borra su copia de Descargas; las que llegan quedan marcadas con «subido».
+    Devuelve por qué no han subido todas, o una cadena vacía si han subido."""
+    con = _leer_json(DROPBOX, {})
+    if not (isinstance(con, dict) and con.get("permiso") and con.get("clave")):
+        return SIN_CONECTAR
+    paso("Enviando a Onda…")
+    for h in hechos:
+        ruta = os.path.join(DESCARGAS, h["archivo"])
+        try:
+            _subir(con, ruta, unicodedata.normalize("NFC", h["archivo"]))
+        except ErrorDropbox as e:
+            print()
+            return str(e)
+        _borrar(ruta)
+        h["subido"] = True
+        print("\r  ✓ " + h["archivo"] + " " * 12)
+    return ""
+
+
+# --------------------------------------------------------------------------- #
 # Entrega a los atajos
 
+def _app(destino: str) -> str:
+    return {"lark": "Lark Player", "onda": "Onda"}.get(destino) or destino[4:]
+
+
 def abrir_atajo(destino: str, archivos: list) -> None:
-    url = ("shortcuts://run-shortcut?name=" + urllib.parse.quote(ATAJOS[destino])
+    url = ("shortcuts://run-shortcut?name=" + urllib.parse.quote(ATAJOS.get(destino) or "ASaver " + _app(destino), safe="")
            + "&input=text&text=" + urllib.parse.quote("\n".join(archivos), safe=""))
     if os.environ.get("ASAVER_SIN_ATAJOS"):  # pruebas fuera del iPhone
         print("ATAJO:", url)
@@ -644,17 +895,58 @@ def abrir_atajo(destino: str, archivos: list) -> None:
     os.system("open '" + url + "'")
 
 
-def entregar(hechos: list) -> None:
-    lark = [h["archivo"] for h in hechos if h["destino"] == "lark"]
-    resto = [h["archivo"] for h in hechos if h["destino"] != "lark"]
-    if lark:
-        if resto:  # Lark Player no abre ZIP, OPUS ni MKV
-            print("  Lark Player no abre este formato; lo tienes en a-Shell › ASaver › Descargas: " + ", ".join(resto))
-        print("  Abriendo Lark Player…")
-        abrir_atajo("lark", lark)
-    else:
+def _pausa(segundos: float) -> None:
+    """Tiempo para leer un mensaje, o para que otra app esté lista, antes de cambiar de app."""
+    sys.stdout.flush()
+    if not os.environ.get("ASAVER_SIN_ATAJOS"):
+        time.sleep(segundos)
+
+
+def abrir_onda(archivos: list, cfg: dict) -> None:
+    falta = ESPERA_ONDA - (time.time() - float(cfg.get("onda_abierta") or 0))
+    if 0 < falta <= ESPERA_ONDA:  # dos descargas muy seguidas: si se abre ya, Onda no miraría Dropbox
+        print(f"  Onda mira Dropbox cada medio minuto: espero {int(falta) + 1} s…")
+        _pausa(falta)
+    cfg["onda_abierta"] = time.time()
+    guardar_config(cfg)
+    print("  Abriendo Onda…")
+    abrir_atajo("onda", archivos)
+
+
+def entregar(hechos: list, registro: list, cfg: dict) -> None:
+    """Abre el atajo del destino elegido. Lo que esa app no admite se queda en Descargas, y se dice."""
+    destino = next((h["destino"] for h in hechos if h["destino"] != "compartir"), "compartir")
+    listos = [h for h in hechos if h["destino"] == destino]
+    resto = [h for h in hechos if h["destino"] != destino]
+    motivo = "no abre este formato"
+    if destino == "onda":
+        fallo = enviar_a_onda(listos)
+        registro[:] = [e for e in registro if not e.get("subido")]
+        _guardar_json(REGISTRO, registro)
+        if fallo == SIN_CONECTAR:
+            print("\n  Onda todavía no está conectada con ASaver: esta vez elige tú la canción."
+                  "\n  En Onda, toca + › Elegir canciones › a-Shell › ASaver › Descargas."
+                  "\n  Para que entre sola: en la web de ASaver, Ayuda › Configurar Onda.")
+            _pausa(6)
+        elif fallo:
+            print("\n✖ " + fallo)
+            _pausa(4)
+            resto += [h for h in listos if not h.get("subido")]
+            listos = [h for h in listos if h.get("subido")]
+            motivo = "no ha recibido todo"
+            destino = "onda" if listos else "compartir"
+    nombres, otros = [h["archivo"] for h in listos], [h["archivo"] for h in resto]
+    if destino == "compartir":
         print("  Abriendo el menú Compartir…")
-        abrir_atajo("compartir", resto)
+        abrir_atajo(destino, nombres + otros)
+        return
+    if otros:
+        print(f"  {_app(destino)} {motivo}; lo tienes en a-Shell › ASaver › Descargas: " + ", ".join(otros))
+    if destino == "onda":
+        abrir_onda(nombres, cfg)
+    else:
+        print(f"  Abriendo {_app(destino)}…")
+        abrir_atajo(destino, nombres)
 
 
 def prueba() -> str:
@@ -673,6 +965,9 @@ def prueba() -> str:
     v = _version(COMPLEMENTO)
     lineas.append("✓ Complemento de YouTube para iPhone " + v if v
                   else f"✗ Falta el complemento de YouTube ({COMPLEMENTO})")
+    con = _leer_json(DROPBOX, {})
+    if isinstance(con, dict) and con.get("permiso"):
+        lineas.append("✓ Onda conectada, carpeta de Dropbox: " + (con.get("carpeta") or "/"))
     lineas += ["", "Si estás viendo este archivo en el menú Compartir, todo funciona. ¡Ya puedes descargar!"]
     nombre = "ASaver-prueba.txt"
     with open(os.path.join(DESCARGAS, nombre), "w", encoding="utf-8") as f:
@@ -697,14 +992,20 @@ def main() -> int:
     seguido = ponerse_al_dia(p, cfg)
     if seguido is not None:
         return seguido
+    if p["dropbox"]:
+        return conectar_onda(p["dropbox"], cfg)
     if p["prueba"]:
         paso("Comprobando la instalación…")
         abrir_atajo("compartir", [prueba()])
         return 0
-    if p["destino_web"] and p["destino"] != cfg.get("destino"):
+    if p["destino_web"]:
         # Lo que elijas en la web se usa también al compartir un enlace directamente con «ASaver»
-        cfg["destino"] = p["destino"]
-        guardar_config(cfg)
+        nuevo = {"destino": p["destino"]}
+        if p["tipo"] == "audio":
+            nuevo["formato_audio"] = p["formato_audio"]
+        if any(cfg.get(k) != v for k, v in nuevo.items()):
+            cfg.update(nuevo)
+            guardar_config(cfg)
 
     registro, aprovechar = limpiar(cfg, p)
     _guardar_json(REGISTRO, registro)
@@ -730,10 +1031,13 @@ def main() -> int:
         while True:
             try:
                 motor = motor or crear_motor(p)
-                hecho = descargar(motor, p, url, seguir)
-                hecho.update(clave=clave, hora=time.time())
-                hechos.append(hecho)
-                registro.append(hecho)
+                nuevos = descargar(motor, p, url, seguir)
+                for h in nuevos:
+                    h["hora"] = time.time()
+                if len(nuevos) == 1:  # se puede volver a abrir sin descargarlo otra vez
+                    nuevos[0]["clave"] = clave
+                hechos += nuevos
+                registro += nuevos
                 break
             except Exception as e:  # noqa: BLE001
                 mensaje, remedio = diagnostico(e)
@@ -766,15 +1070,14 @@ def main() -> int:
     if not hechos:
         return 1
     if fallidos:
-        paso(f"Descargados {len(hechos)} de {total}. Han fallado:")
+        paso(f"Descargados {total - len(fallidos)} de {total}. Han fallado:")
         for url, mensaje in fallidos:
             print(f"  · {url}\n    {mensaje}")
-        if not os.environ.get("ASAVER_SIN_ATAJOS"):
-            print("  (Sigo en 4 segundos…)", flush=True)
-            time.sleep(4)  # tiempo para leer qué ha fallado antes de cambiar de app
+        print("  (Sigo en 4 segundos…)")
+        _pausa(4)
     else:
         paso("¡Listo! " + (hechos[0]["archivo"] if len(hechos) == 1 else f"{len(hechos)} archivos"))
-    entregar(hechos)
+    entregar(hechos, registro, cfg)
     return 0
 
 
